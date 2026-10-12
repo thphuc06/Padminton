@@ -49,6 +49,10 @@ Mọi mốc thời gian nằm trong `config.json`:
 - `weekly_report`: deadline thứ 4, 23:59 (ngày cuối tuần học). Để `null` thì bot không nhắc.
 - `deadlines`: tuần của từng PA theo Guidelines, hạn mặc định 23:59 thứ 4 cuối tuần đó. Nếu Moodle ghi ngày khác, thêm vào `deadline_overrides`.
 
+## Timeline trong bản tóm tắt
+Bot đọc ngày bắt đầu/kết thúc của task trên board (view Roadmap). Tên field mặc định: `Start date` và `End date`/`Target date`. Nếu board dùng tên khác, thêm tên đó vào `start_date_fields` / `due_date_fields` trong `config.json`.
+Bản tóm tắt sáng hiện: 🔴 trễ hạn, ⏰ hạn trong 2 ngày (`due_soon_days`), 🚀 task tới ngày bắt đầu mà vẫn ở To do, và task chưa có ngày.
+
 ## Chạy thử trên máy (không gửi lên Discord)
 ```bash
 DRY_RUN=1 NOW_OVERRIDE=2026-10-17T18:00 python .github/scripts/discord_notify.py reminders
