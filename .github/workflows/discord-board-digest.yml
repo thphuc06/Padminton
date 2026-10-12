@@ -1,0 +1,46 @@
+name: Discord – board digest
+
+# Giờ trong cron là UTC. Việt Nam = UTC+7.
+on:
+  schedule:
+    - cron: "0 1 * * *"     # 08:00 mỗi ngày  -> tóm tắt board
+    - cron: "0 5 * * 3"     # 12:00 thứ 4     -> tổng kết tuần (để viết weekly report trước 23:59 thứ 4)
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "digest hoặc weekly"
+        default: digest
+        type: choice
+        options: [digest, weekly]
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Chọn chế độ
+        id: mode
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "mode=${{ inputs.mode }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "0 5 * * 3" ]; then
+            echo "mode=weekly" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=digest" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Gửi lên Discord
+        env:
+          PROJECT_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          PROJECT_NUMBER: ${{ vars.PROJECT_NUMBER }}
+          DISCORD_DIGEST_WEBHOOK: ${{ secrets.DISCORD_DIGEST_WEBHOOK }}
+          DISCORD_USER_MAP: ${{ vars.DISCORD_USER_MAP }}
+        run: python .github/scripts/discord_notify.py ${{ steps.mode.outputs.mode }}
