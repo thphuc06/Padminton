@@ -1,0 +1,59 @@
+{
+  "_comment": "Sửa file này khi lịch thay đổi. Ngày theo giờ Việt Nam (UTC+7).",
+
+  "project_owner": "thphuc06",
+  "project_owner_type": "user",
+
+  "status_field": "Status",
+  "estimate_field": "Estimate",
+  "status_order": ["To do", "In progress", "In review", "Done"],
+  "in_review_stale_days": 2,
+
+  "_week_comment": "Tuần học bắt đầu thứ 5 và kết thúc thứ 4 tuần sau. Tuần 2 = 08/10–14/10.",
+  "course_week1_start": "2026-10-01",
+
+  "_meetings_comment": "Bot nhắc lúc 20:30 các ngày có họp (lịch cron trong discord-reminders.yml). Đổi ngày ở đây thì đổi cả cron.",
+  "meetings": [
+    {
+      "weekday": "Friday",
+      "time": "21:00",
+      "name": "Planning meeting",
+      "agenda": "Review board, chia task tuần này: mỗi task có người nhận và due date."
+    },
+    {
+      "weekday": "Tuesday",
+      "time": "21:00",
+      "name": "Check-in meeting",
+      "agenda": "Mỗi người báo: đã xong gì, đang làm gì, vướng gì. Task chưa xong thì lên kế hoạch lại."
+    }
+  ],
+  "meeting_voice_channel": "Meeting",
+
+  "weekly_report": {
+    "_comment": "Deadline weekly report: thứ 4 (ngày cuối của tuần học). Để null thì bot không nhắc.",
+    "deadline_weekday": "Wednesday",
+    "deadline_time": "23:59",
+    "path_patterns": [
+      "docs/management/weekly/W{week}-status.md",
+      "docs/management/weekly/W{week}-status.docx",
+      "docs/management/weekly/W{week:02d}-status.md",
+      "docs/management/weekly/W{week:02d}-status.docx"
+    ],
+    "first_week": 2,
+    "last_week": 10
+  },
+
+  "deadlines": [
+    {"name": "PA0 – Project idea & team contract", "week": 2},
+    {"name": "PA1 – Proposal & plan", "week": 3},
+    {"name": "PA2 – SRS", "week": 5},
+    {"name": "PA3 – Software design", "week": 7},
+    {"name": "PA4 – Test plan & test cases", "week": 8},
+    {"name": "PA5 – Implementation, testing & deployment", "week": 10},
+    {"name": "Final – Presentation & demo", "week": 11}
+  ],
+  "deadline_overrides": {
+    "_comment": "Mặc định hạn = 23:59 thứ 4 cuối tuần đó. Nếu Moodle ghi ngày khác, thêm vào đây, ví dụ: \"PA1 – Proposal & plan\": \"2026-10-21T23:59\""
+  },
+  "remind_days_before": [7, 2, 0]
+}

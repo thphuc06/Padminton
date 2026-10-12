@@ -1,0 +1,49 @@
+name: Discord – reminders
+
+# Giờ trong cron là UTC, Việt Nam = UTC+7.
+#   08:00 hằng ngày  -> nhắc deadline PA (trước 7 / 2 / 0 ngày)
+#   18:00 hằng ngày  -> kiểm tra weekly report (khi đã điền deadline trong config.json)
+#   20:30 thứ 3, thứ 6 -> nhắc họp check-in / planning lúc 21:00
+# Script tự quyết định có cần gửi hay không, ngày nào không có gì thì im lặng.
+on:
+  schedule:
+    - cron: "0 1 * * *"
+    - cron: "0 11 * * *"
+    - cron: "30 13 * * 2,5"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "reminders hoặc meeting"
+        default: reminders
+        type: choice
+        options: [reminders, meeting]
+
+permissions:
+  contents: read
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4   # cần checkout để kiểm tra file weekly report đã có chưa
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Chọn chế độ
+        id: mode
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "mode=${{ inputs.mode }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "30 13 * * 2,5" ]; then
+            echo "mode=meeting" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=reminders" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Gửi nhắc việc
+        env:
+          DISCORD_REMINDER_WEBHOOK: ${{ secrets.DISCORD_REMINDER_WEBHOOK }}
+          DISCORD_LEAD_MENTION: ${{ vars.DISCORD_LEAD_MENTION }}
+        run: python .github/scripts/discord_notify.py ${{ steps.mode.outputs.mode }}
