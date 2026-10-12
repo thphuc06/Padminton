@@ -9,6 +9,11 @@
   "status_order": ["To do", "In progress", "In review", "Done"],
   "in_review_stale_days": 2,
 
+  "_date_comment": "Tên field ngày trên board (Roadmap). Bot lấy field đầu tiên trong danh sách có giá trị.",
+  "start_date_fields": ["Start date", "Start", "Ngày bắt đầu"],
+  "due_date_fields": ["End date", "Target date", "Due date", "Due", "Ngày kết thúc", "Deadline"],
+  "due_soon_days": 2,
+
   "_week_comment": "Tuần học bắt đầu thứ 5 và kết thúc thứ 4 tuần sau. Tuần 2 = 08/10–14/10.",
   "course_week1_start": "2026-10-01",
 

@@ -88,6 +88,7 @@ query($login: String!, $number: Int!, $cursor: String) {
             nodes {
               ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2FieldCommon { name } } }
               ... on ProjectV2ItemFieldNumberValue { number field { ... on ProjectV2FieldCommon { name } } }
+              ... on ProjectV2ItemFieldDateValue { date field { ... on ProjectV2FieldCommon { name } } }
             }
           }
           content {
@@ -151,8 +152,18 @@ def normalize(node: dict) -> dict:
         if not fv or "field" not in fv:
             continue
         name = fv["field"].get("name")
-        fields[name] = fv.get("name", fv.get("number"))
+        for key in ("name", "number", "date"):
+            if key in fv:
+                fields[name] = fv[key]
+                break
     content = node.get("content") or {}
+
+    def pick_date(candidates: list[str]) -> str | None:
+        for c in candidates:
+            if fields.get(c):
+                return fields[c]
+        return None
+
     return {
         "number": content.get("number"),
         "title": content.get("title", "(không có tiêu đề)"),
@@ -161,14 +172,50 @@ def normalize(node: dict) -> dict:
         "assignees": [a["login"] for a in (content.get("assignees") or {}).get("nodes", [])],
         "status": fields.get(CONFIG["status_field"]) or "No status",
         "estimate": fields.get(CONFIG["estimate_field"]),
+        "start": pick_date(CONFIG["start_date_fields"]),
+        "due": pick_date(CONFIG["due_date_fields"]),
         "updated_at": node["updatedAt"],
     }
 
 
-def fmt_item(it: dict, with_owner: bool = True) -> str:
+def due_info(it: dict, today: dt.date) -> tuple[int | None, str]:
+    """(số ngày còn lại, nhãn ngắn). Âm = đã trễ. None = chưa có ngày."""
+    if not it.get("due"):
+        return None, ""
+    due = dt.date.fromisoformat(it["due"][:10])
+    left = (due - today).days
+    if it.get("status") == "Done":
+        return left, f"📅 {due:%d/%m}"
+    if left < 0:
+        return left, f"🔴 trễ {-left} ngày (hạn {due:%d/%m})"
+    if left == 0:
+        return left, f"🟠 hạn **hôm nay** {due:%d/%m}"
+    if left <= CONFIG["due_soon_days"]:
+        return left, f"🟡 còn {left} ngày (hạn {due:%d/%m})"
+    return left, f"📅 hạn {due:%d/%m}"
+
+
+def timeline(it: dict) -> str:
+    if not it.get("due"):
+        return ""
+    start = dt.date.fromisoformat(it["start"][:10]) if it.get("start") else None
+    due = dt.date.fromisoformat(it["due"][:10])
+    return f"{start:%d/%m} → {due:%d/%m}" if start and start != due else f"{due:%d/%m}"
+
+
+def fmt_item(it: dict, with_owner: bool = True, today: dt.date | None = None) -> str:
     ref = f"[#{it['number']}]({it['url']})" if it.get("number") else "•"
     owners = ", ".join(mention(a) for a in it["assignees"]) if it["assignees"] else "⚠️ chưa ai nhận"
-    return f"{ref} {it['title']}" + (f" — {owners}" if with_owner else "")
+    line = f"{ref} {it['title']}" + (f" — {owners}" if with_owner else "")
+    if today is not None:
+        _, label = due_info(it, today)
+        if label:
+            line += f" · {label}"
+    return line
+
+
+def by_due(items: list[dict]) -> list[dict]:
+    return sorted(items, key=lambda i: (i.get("due") is None, i.get("due") or ""))
 
 
 def clip(lines: list[str], limit: int = 15) -> str:
@@ -193,19 +240,38 @@ def cmd_digest() -> None:
     order = CONFIG["status_order"] + sorted(set(by_status) - set(CONFIG["status_order"]))
     summary = " · ".join(f"**{s}** {len(by_status.get(s, []))}" for s in order if s in by_status or s in CONFIG["status_order"])
 
+    today = now.date()
+    open_items = [i for i in items if i["status"] != "Done"]
+    overdue = [i for i in open_items if (due_info(i, today)[0] or 0) < 0]
+    soon = [i for i in open_items if (d := due_info(i, today)[0]) is not None and 0 <= d <= CONFIG["due_soon_days"]]
+    starting = [i for i in by_status.get("To do", [])
+                if i.get("start") and (dt.date.fromisoformat(i["start"][:10]) - today).days <= CONFIG["due_soon_days"]]
+
     fields = []
+    if overdue:
+        fields.append({"name": f"🔴 Trễ hạn ({len(overdue)})",
+                       "value": clip([fmt_item(i, today=today) for i in by_due(overdue)])[:1024]})
+    if soon:
+        fields.append({"name": f"⏰ Sắp đến hạn — trong {CONFIG['due_soon_days']} ngày ({len(soon)})",
+                       "value": clip([fmt_item(i, today=today) for i in by_due(soon)])[:1024]})
+    if starting:
+        fields.append({"name": f"🚀 Sắp/đã tới ngày bắt đầu nhưng còn ở To do ({len(starting)})",
+                       "value": clip([f"{fmt_item(i)} · bắt đầu {timeline(i)}" for i in by_due(starting)])[:1024]})
     for status in ("In progress", "In review"):
-        fields.append({"name": f"{status} ({len(by_status.get(status, []))})",
-                       "value": clip([fmt_item(i) for i in by_status.get(status, [])])[:1024]})
+        group = by_due(by_status.get(status, []))
+        fields.append({"name": f"{status} ({len(group)})",
+                       "value": clip([fmt_item(i, today=today) for i in group])[:1024]})
 
     warnings = []
     stale = CONFIG["in_review_stale_days"]
     for it in by_status.get("In review", []):
         if age_days(it["updated_at"], now) >= stale:
             warnings.append(f"⏳ {fmt_item(it)} nằm ở In review ≥ {stale} ngày, cần người review")
-    for it in items:
-        if it["status"] != "Done" and not it["assignees"]:
+    for it in open_items:
+        if not it["assignees"]:
             warnings.append(f"🙋 {fmt_item(it, with_owner=False)} chưa có người nhận")
+        if not it.get("due"):
+            warnings.append(f"📅 {fmt_item(it, with_owner=False)} chưa có ngày trên Roadmap")
         if it["status"] in ("To do", "In progress") and it.get("estimate") in (None, 0):
             warnings.append(f"📏 {fmt_item(it, with_owner=False)} chưa có Estimate")
     if warnings:
@@ -224,9 +290,13 @@ def cmd_weekly() -> None:
     now = now_vn()
     title, url, items = load_items()
     week = course_week(now.date())
+    today = now.date()
     done = [i for i in items if i["status"] == "Done" and age_days(i["updated_at"], now) <= 7]
-    doing = [i for i in items if i["status"] in ("In progress", "In review")]
+    doing = by_due([i for i in items if i["status"] in ("In progress", "In review")])
     todo = [i for i in items if i["status"] == "To do"]
+    overdue = by_due([i for i in items if i["status"] != "Done" and (due_info(i, today)[0] or 0) < 0])
+    next_week = by_due([i for i in items if i["status"] != "Done"
+                        and (d := due_info(i, today)[0]) is not None and 0 <= d <= 7])
 
     per_person: dict[str, int] = {}
     for it in done:
@@ -242,7 +312,12 @@ def cmd_weekly() -> None:
         "color": 0x3498DB,
         "fields": [
             {"name": f"✅ Done trong 7 ngày ({len(done)})", "value": clip([fmt_item(i) for i in done])[:1024]},
-            {"name": f"🔨 Đang làm ({len(doing)})", "value": clip([f"[{i['status']}] " + fmt_item(i) for i in doing])[:1024]},
+            {"name": f"🔨 Đang làm ({len(doing)})",
+             "value": clip([f"[{i['status']}] " + fmt_item(i, today=today) for i in doing])[:1024]},
+            {"name": f"🔴 Trễ hạn ({len(overdue)}) → ghi vào Issues/Risks",
+             "value": clip([fmt_item(i, today=today) for i in overdue])[:1024]},
+            {"name": f"📆 Hạn trong 7 ngày tới ({len(next_week)}) → Plan for next week",
+             "value": clip([f"{fmt_item(i)} · {timeline(i)}" for i in next_week])[:1024]},
             {"name": "📋 Còn trong To do", "value": f"{len(todo)} task", "inline": True},
             {"name": "👥 Task Done theo người", "value": contrib[:1024], "inline": True},
         ],
