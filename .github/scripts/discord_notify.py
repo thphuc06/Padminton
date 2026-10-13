@@ -71,7 +71,7 @@ def mention(login: str) -> str:
 
 
 def lead_mention() -> str:
-    return os.environ.get("DISCORD_LEAD_MENTION", "Lead/PM")
+    return os.environ.get("DISCORD_LEAD_MENTION") or "Lead/PM"
 
 
 # ---------------------------------------------------------------- GitHub Project
@@ -444,16 +444,35 @@ query($owner: String!, $name: String!, $issueCursor: String, $prCursor: String, 
   repository(owner: $owner, name: $name) {
     issues(first: 100, after: $issueCursor, states: CLOSED) {
       pageInfo { hasNextPage endCursor }
-      nodes { number closedAt stateReason }
+      nodes { number closedAt stateReason assignees(first: 10) { nodes { login } } }
     }
     pullRequests(first: 50, after: $prCursor) {
       pageInfo { hasNextPage endCursor }
       nodes {
-        number mergedAt
-        reviews(first: 50) { nodes { state submittedAt } }
+        number mergedAt author { login }
+        reviews(first: 50) { nodes { state submittedAt author { login } } }
       }
     }
     openBugs: issues(states: OPEN, labels: $bugLabels) { totalCount }
+    assignableUsers(first: 30) { nodes { login } }
+  }
+}
+"""
+
+
+HISTORY_QUERY = """
+query($owner: String!, $name: String!, $since: GitTimestamp!, $until: GitTimestamp!, $cursor: String) {
+  repository(owner: $owner, name: $name) {
+    defaultBranchRef {
+      target {
+        ... on Commit {
+          history(first: 100, after: $cursor, since: $since, until: $until) {
+            pageInfo { hasNextPage endCursor }
+            nodes { parents { totalCount } author { name user { login } } }
+          }
+        }
+      }
+    }
   }
 }
 """
@@ -485,7 +504,7 @@ def load_repo_activity() -> dict:
         return json.loads(Path(sample).read_text(encoding="utf-8"))
     owner, name = os.environ["GITHUB_REPOSITORY"].split("/")
     token_env = "GITHUB_TOKEN" if os.environ.get("GITHUB_TOKEN") else "PROJECT_TOKEN"
-    issues, prs, bugs = [], [], 0
+    issues, prs, bugs, members = [], [], 0, []
     issue_cur = pr_cur = None
     more_issues = more_prs = True
     while more_issues or more_prs:
@@ -501,7 +520,38 @@ def load_repo_activity() -> dict:
             prs += data["pullRequests"]["nodes"]
             more_prs = data["pullRequests"]["pageInfo"]["hasNextPage"]
             pr_cur = data["pullRequests"]["pageInfo"]["endCursor"]
-    return {"issues": issues, "prs": prs, "open_bugs": bugs}
+        members = [u["login"] for u in data["assignableUsers"]["nodes"]]
+    return {"issues": issues, "prs": prs, "open_bugs": bugs, "members": members}
+
+
+def commit_logins(start: dt.datetime, end: dt.datetime) -> list[str]:
+    """GitHub login (hoặc tên git nếu commit chưa gắn tài khoản) của các commit không phải merge trong [start, end)."""
+    sample = os.environ.get("SAMPLE_REPO_JSON")
+    if sample:
+        return json.loads(Path(sample).read_text(encoding="utf-8")).get("commit_logins") or git_commits(end, start)
+    owner, name = os.environ["GITHUB_REPOSITORY"].split("/")
+    token_env = "GITHUB_TOKEN" if os.environ.get("GITHUB_TOKEN") else "PROJECT_TOKEN"
+    until = (end - dt.timedelta(seconds=1)).isoformat()
+    out, cursor = [], None
+    while True:
+        data = graphql(HISTORY_QUERY, {"owner": owner, "name": name, "since": start.isoformat(),
+                                       "until": until, "cursor": cursor}, token_env)
+        hist = data["repository"]["defaultBranchRef"]["target"]["history"]
+        for c in hist["nodes"]:
+            if c["parents"]["totalCount"] > 1:
+                continue
+            user = (c["author"] or {}).get("user")
+            out.append(user["login"] if user else f"{(c['author'] or {}).get('name', '?')} (chưa gắn GitHub)")
+        if not hist["pageInfo"]["hasNextPage"]:
+            return out
+        cursor = hist["pageInfo"]["endCursor"]
+
+
+def alias(login: str) -> str:
+    """Đổi tài khoản/tên git phụ sang tài khoản chính (config metrics.author_aliases)."""
+    aliases = CONFIG["metrics"].get("author_aliases", {})
+    key = login.replace(" (chưa gắn GitHub)", "")
+    return aliases.get(key, aliases.get(login, login))
 
 
 def _ts(iso: str | None) -> dt.datetime | None:
@@ -559,10 +609,45 @@ def cmd_metrics() -> None:
     w = [max(len(r[i]) for r in rows) for i in range(3)]
     table = "\n".join(f"{a:<{w[0]}} | {b:<{w[1]}} | {c}" for a, b, c in rows)
 
-    per_author: dict[str, int] = {}
-    for a in commits_week_authors:
-        per_author[a] = per_author.get(a, 0) + 1
-    by_member = " · ".join(f"{a} {n}" for a, n in sorted(per_author.items(), key=lambda x: -x[1])) or "chưa có commit"
+    # ---- theo từng thành viên (GitHub login) trong tuần
+    stats: dict[str, dict[str, int]] = {}
+
+    def bump(login: str, key: str) -> None:
+        login = alias(login)
+        stats.setdefault(login, {"tasks": 0, "commits": 0, "merged": 0, "reviews": 0})[key] += 1
+
+    for m in act.get("members", []):
+        m = alias(m)
+        stats.setdefault(m, {"tasks": 0, "commits": 0, "merged": 0, "reviews": 0})
+    for i in done:
+        if in_week(_ts(i["closedAt"])):
+            for a in (i.get("assignees") or {}).get("nodes", []):
+                bump(a["login"], "tasks")
+    try:
+        logins = commit_logins(start, end)
+    except (KeyError, SystemExit):
+        logins = commits_week_authors
+    for login in logins:
+        bump(login, "commits")
+    for p in act["prs"]:
+        if in_week(_ts(p.get("mergedAt"))) and p.get("author"):
+            bump(p["author"]["login"], "merged")
+        reviewers = {(r.get("author") or {}).get("login") for r in p["reviews"]["nodes"]
+                     if r["state"] != "PENDING" and in_week(_ts(r.get("submittedAt")))}
+        pr_author = alias((p.get("author") or {}).get("login") or "")
+        for rv in {alias(r) for r in reviewers - {None}} - {pr_author}:
+            bump(rv, "reviews")
+
+    # dòng Commits của bảng chính lấy cùng nguồn với bảng thành viên cho khớp số
+    rows[2] = ("Commits", str(len(logins)), rows[2][2])
+    w = [max(len(r[i]) for r in rows) for i in range(3)]
+    table = "\n".join(f"{a:<{w[0]}} | {b:<{w[1]}} | {c}" for a, b, c in rows)
+
+    member_rows = [("Member", "Tasks", "Commits", "PR merged", "PR reviewed")]
+    for login, st in sorted(stats.items(), key=lambda kv: (-sum(kv[1].values()), kv[0].lower())):
+        member_rows.append((login, str(st["tasks"]), str(st["commits"]), str(st["merged"]), str(st["reviews"])))
+    mw = [max(len(r[i]) for r in member_rows) for i in range(5)]
+    member_table = "\n".join(" | ".join(f"{c:<{mw[i]}}" for i, c in enumerate(r)).rstrip() for r in member_rows)
 
     notes = []
     if os.environ.get("PROJECT_TOKEN") and (os.environ.get("PROJECT_NUMBER") or os.environ.get("SAMPLE_PROJECT_JSON")):
@@ -581,10 +666,11 @@ def cmd_metrics() -> None:
         f"Metrics for week {VN_WEEKDAYS[start.weekday()]} {start:%d/%m %H:%M} → "
         f"{VN_WEEKDAYS[end.weekday()]} {end:%d/%m/%Y %H:%M} ({repo})\n"
         f"```\n{table}\n```\n"
-        f"Commit tuần này theo người: {by_member}\n"
+        f"**Theo từng thành viên (tuần này)** — dùng cho bảng Member Contribution:\n```\n{member_table}\n```\n"
         + ("\n".join(notes) + "\n" if notes else "")
         + "_Tasks = issue đã close · Commits = commit vào main, không tính merge commit · "
-          "Reviewed = PR có ít nhất 1 review._"
+          "Reviewed = PR có ít nhất 1 review · Tasks theo người = issue close được assign cho người đó · "
+          "PR reviewed theo người = số PR người đó review (không tính PR của chính mình)._"
     )
     post_discord("DISCORD_DIGEST_WEBHOOK", {"content": content[:2000]})
 
