@@ -66,6 +66,8 @@
     "_comment": "Bảng §2.5 weekly report. Tuần metrics: 00:00 thứ 4 → 00:00 thứ 4 tuần sau. Defects chỉ đếm từ PA5 (issue đang mở có label bug).",
     "window_start_weekday": "Wednesday",
     "defect_labels": ["bug"],
-    "defects_from": ["PA5", "Final"]
+    "defects_from": ["PA5", "Final"],
+    "_alias_comment": "Gộp tài khoản/tên git phụ vào tài khoản GitHub chính của thành viên.",
+    "author_aliases": {"phuctran12345": "thphuc06"}
   }
 }

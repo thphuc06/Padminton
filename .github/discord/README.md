@@ -55,6 +55,7 @@ Mọi mốc thời gian nằm trong `config.json`:
 - **Commits** = commit vào `main`, không tính merge commit.
 - **PR merged / reviewed** = PR merge trong tuần / PR có ít nhất 1 review trong tuần.
 - **Open defects** = issue đang mở có label `bug`, chỉ đếm từ PA5 (trước đó ghi `N/A – PAx`).
+Kèm bảng **theo từng thành viên** (GitHub login): task close được assign, commit, PR merge, PR đã review (không tính PR của mình). Commit chưa gắn tài khoản GitHub hiện là `tên (chưa gắn GitHub)` → kiểm tra `git config user.email`.
 Chạy tay: Actions → *Discord – board digest* → Run workflow → `metrics` (luôn lấy tuần đã kết thúc gần nhất).
 
 ## Timeline trong bản tóm tắt
