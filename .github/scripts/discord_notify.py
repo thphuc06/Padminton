@@ -6,6 +6,7 @@ Các lệnh:
   weekly     Tổng kết tuần (chạy tối thứ 6)             -> DISCORD_DIGEST_WEBHOOK
   reminders  Nhắc deadline PA + weekly report           -> DISCORD_REMINDER_WEBHOOK
   meeting    Nhắc họp tuần (tag @everyone)              -> DISCORD_REMINDER_WEBHOOK
+  metrics    Bảng §2.5 Metrics cho weekly report         -> DISCORD_DIGEST_WEBHOOK
 
 Biến môi trường:
   PROJECT_TOKEN        classic PAT có quyền read:project + repo (cho digest/weekly)
@@ -105,10 +106,10 @@ query($login: String!, $number: Int!, $cursor: String) {
 """
 
 
-def graphql(query: str, variables: dict) -> dict:
-    token = os.environ.get("PROJECT_TOKEN")
+def graphql(query: str, variables: dict, token_env: str = "PROJECT_TOKEN") -> dict:
+    token = os.environ.get(token_env)
     if not token:
-        sys.exit("Thiếu secret PROJECT_TOKEN")
+        sys.exit(f"Thiếu secret {token_env}")
     req = urllib.request.Request(
         "https://api.github.com/graphql",
         data=json.dumps({"query": query, "variables": variables}).encode(),
@@ -429,8 +430,160 @@ def cmd_meeting() -> None:
         })
 
 
+# ---------------------------------------------------------------- weekly metrics (§2.5 weekly report)
+REPO_QUERY = """
+query($owner: String!, $name: String!, $issueCursor: String, $prCursor: String, $bugLabels: [String!]) {
+  repository(owner: $owner, name: $name) {
+    issues(first: 100, after: $issueCursor, states: CLOSED) {
+      pageInfo { hasNextPage endCursor }
+      nodes { number closedAt stateReason }
+    }
+    pullRequests(first: 50, after: $prCursor) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        number mergedAt
+        reviews(first: 50) { nodes { state submittedAt } }
+      }
+    }
+    openBugs: issues(states: OPEN, labels: $bugLabels) { totalCount }
+  }
+}
+"""
+
+
+def metrics_window(now: dt.datetime) -> tuple[dt.datetime, dt.datetime]:
+    """Tuần metrics = 00:00 thứ 4 → 00:00 thứ 4 tuần sau. Lấy tuần đã kết thúc gần nhất."""
+    wd = WEEKDAYS.index(CONFIG["metrics"]["window_start_weekday"])
+    days_back = (now.weekday() - wd) % 7
+    end = dt.datetime.combine(now.date() - dt.timedelta(days=days_back), dt.time(0, 0), VN_TZ)
+    return end - dt.timedelta(days=7), end
+
+
+def git_commits(until: dt.datetime, since: dt.datetime | None = None) -> list[str]:
+    """Tên tác giả của các commit (không tính merge commit) trên nhánh đang checkout."""
+    import subprocess
+    # --until của git tính cả mốc cuối, nên lùi 1 giây để cửa sổ là [since, until)
+    until_excl = (until - dt.timedelta(seconds=1)).isoformat()
+    cmd = ["git", "-C", str(ROOT), "log", "HEAD", "--no-merges", "--format=%an", f"--until={until_excl}"]
+    if since:
+        cmd.append(f"--since={since.isoformat()}")
+    out = subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
+    return [l for l in out.splitlines() if l.strip()]
+
+
+def load_repo_activity() -> dict:
+    sample = os.environ.get("SAMPLE_REPO_JSON")  # dùng khi test offline
+    if sample:
+        return json.loads(Path(sample).read_text(encoding="utf-8"))
+    owner, name = os.environ["GITHUB_REPOSITORY"].split("/")
+    token_env = "GITHUB_TOKEN" if os.environ.get("GITHUB_TOKEN") else "PROJECT_TOKEN"
+    issues, prs, bugs = [], [], 0
+    issue_cur = pr_cur = None
+    more_issues = more_prs = True
+    while more_issues or more_prs:
+        data = graphql(REPO_QUERY, {"owner": owner, "name": name, "issueCursor": issue_cur,
+                                    "prCursor": pr_cur, "bugLabels": CONFIG["metrics"]["defect_labels"]},
+                       token_env)["repository"]
+        bugs = data["openBugs"]["totalCount"]
+        if more_issues:
+            issues += data["issues"]["nodes"]
+            more_issues = data["issues"]["pageInfo"]["hasNextPage"]
+            issue_cur = data["issues"]["pageInfo"]["endCursor"]
+        if more_prs:
+            prs += data["pullRequests"]["nodes"]
+            more_prs = data["pullRequests"]["pageInfo"]["hasNextPage"]
+            pr_cur = data["pullRequests"]["pageInfo"]["endCursor"]
+    return {"issues": issues, "prs": prs, "open_bugs": bugs}
+
+
+def _ts(iso: str | None) -> dt.datetime | None:
+    return dt.datetime.fromisoformat(iso.replace("Z", "+00:00")) if iso else None
+
+
+def current_pa(report_week: int) -> str:
+    for d in CONFIG["deadlines"]:
+        if d["week"] >= report_week:
+            return d["name"].split(" ")[0]
+    return CONFIG["deadlines"][-1]["name"].split(" ")[0]
+
+
+def cmd_metrics() -> None:
+    now = now_vn()
+    start, end = metrics_window(now)
+    report_week = course_week(end.date())  # report nộp 23:59 thứ 4 = ngày kết thúc cửa sổ metrics
+    act = load_repo_activity()
+
+    def in_week(t: dt.datetime | None) -> bool:
+        return t is not None and start <= t < end
+
+    def before_end(t: dt.datetime | None) -> bool:
+        return t is not None and t < end
+
+    done = [i for i in act["issues"] if i.get("stateReason") not in ("NOT_PLANNED", "DUPLICATE")]
+    tasks_week = sum(in_week(_ts(i["closedAt"])) for i in done)
+    tasks_total = sum(before_end(_ts(i["closedAt"])) for i in done)
+
+    commits_week_authors = git_commits(end, start)
+    commits_total = len(git_commits(end))
+
+    def real_reviews(pr: dict) -> list[dt.datetime]:
+        return [_ts(r["submittedAt"]) for r in pr["reviews"]["nodes"]
+                if r["state"] != "PENDING" and r.get("submittedAt")]
+
+    merged_week = sum(in_week(_ts(p["mergedAt"])) for p in act["prs"])
+    merged_total = sum(before_end(_ts(p["mergedAt"])) for p in act["prs"])
+    reviewed_week = sum(any(in_week(t) for t in real_reviews(p)) for p in act["prs"])
+    reviewed_total = sum(any(before_end(t) for t in real_reviews(p)) for p in act["prs"])
+
+    pa = current_pa(report_week)
+    if pa in CONFIG["metrics"]["defects_from"]:
+        defects_week = defects_total = str(act["open_bugs"])
+    else:
+        defects_week = defects_total = f"N/A – {pa}"
+
+    rows = [
+        ("Metric", "This week", "Total"),
+        ("Tasks completed", str(tasks_week), str(tasks_total)),
+        ("Commits", str(len(commits_week_authors)), str(commits_total)),
+        ("Pull requests merged / reviewed", f"{merged_week} / {reviewed_week}", f"{merged_total} / {reviewed_total}"),
+        (f"Open defects (PA5)", defects_week, defects_total),
+    ]
+    w = [max(len(r[i]) for r in rows) for i in range(3)]
+    table = "\n".join(f"{a:<{w[0]}} | {b:<{w[1]}} | {c}" for a, b, c in rows)
+
+    per_author: dict[str, int] = {}
+    for a in commits_week_authors:
+        per_author[a] = per_author.get(a, 0) + 1
+    by_member = " · ".join(f"{a} {n}" for a, n in sorted(per_author.items(), key=lambda x: -x[1])) or "chưa có commit"
+
+    notes = []
+    if os.environ.get("PROJECT_TOKEN") and (os.environ.get("PROJECT_NUMBER") or os.environ.get("SAMPLE_PROJECT_JSON")):
+        try:
+            _, _, items = load_items()
+            not_closed = [i for i in items if i["status"] == "Done" and i.get("state") == "OPEN" and i.get("number")]
+            if not_closed:
+                refs = ", ".join(f"#{i['number']}" for i in not_closed[:10])
+                notes.append(f"⚠️ {len(not_closed)} task đã Done trên board nhưng issue chưa close ({refs}) → chưa được tính vào Tasks completed.")
+        except SystemExit:
+            pass
+
+    repo = os.environ.get("GITHUB_REPOSITORY", "thphuc06/Padminton")
+    content = (
+        f"{lead_mention()} 📊 **Weekly metrics** (copy vào §2.5 của `W{report_week}-status`)\n"
+        f"Metrics for week {VN_WEEKDAYS[start.weekday()]} {start:%d/%m %H:%M} → "
+        f"{VN_WEEKDAYS[end.weekday()]} {end:%d/%m/%Y %H:%M} ({repo})\n"
+        f"```\n{table}\n```\n"
+        f"Commit tuần này theo người: {by_member}\n"
+        + ("\n".join(notes) + "\n" if notes else "")
+        + "_Tasks = issue đã close · Commits = commit vào main, không tính merge commit · "
+          "Reviewed = PR có ít nhất 1 review._"
+    )
+    post_discord("DISCORD_DIGEST_WEBHOOK", {"content": content[:2000]})
+
+
 if __name__ == "__main__":
-    commands = {"digest": cmd_digest, "weekly": cmd_weekly, "reminders": cmd_reminders, "meeting": cmd_meeting}
+    commands = {"digest": cmd_digest, "weekly": cmd_weekly, "reminders": cmd_reminders,
+                "meeting": cmd_meeting, "metrics": cmd_metrics}
     if len(sys.argv) != 2 or sys.argv[1] not in commands:
         sys.exit(f"Cách dùng: {sys.argv[0]} {{{'|'.join(commands)}}}")
     commands[sys.argv[1]]()

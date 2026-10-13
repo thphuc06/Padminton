@@ -5,22 +5,27 @@ on:
   schedule:
     - cron: "0 1 * * *"     # 08:00 mỗi ngày  -> tóm tắt board
     - cron: "0 5 * * 3"     # 12:00 thứ 4     -> tổng kết tuần (để viết weekly report trước 23:59 thứ 4)
+    - cron: "5 1 * * 3"     # 08:05 thứ 4     -> bảng §2.5 Metrics (tuần 00:00 thứ 4 → 00:00 thứ 4)
   workflow_dispatch:
     inputs:
       mode:
-        description: "digest hoặc weekly"
+        description: "digest, weekly hoặc metrics"
         default: digest
         type: choice
-        options: [digest, weekly]
+        options: [digest, weekly, metrics]
 
 permissions:
   contents: read
+  issues: read
+  pull-requests: read
 
 jobs:
   notify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # cần toàn bộ lịch sử commit để đếm Commits
 
       - uses: actions/setup-python@v5
         with:
@@ -33,6 +38,8 @@ jobs:
             echo "mode=${{ inputs.mode }}" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event.schedule }}" = "0 5 * * 3" ]; then
             echo "mode=weekly" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event.schedule }}" = "5 1 * * 3" ]; then
+            echo "mode=metrics" >> "$GITHUB_OUTPUT"
           else
             echo "mode=digest" >> "$GITHUB_OUTPUT"
           fi
@@ -43,4 +50,6 @@ jobs:
           PROJECT_NUMBER: ${{ vars.PROJECT_NUMBER }}
           DISCORD_DIGEST_WEBHOOK: ${{ secrets.DISCORD_DIGEST_WEBHOOK }}
           DISCORD_USER_MAP: ${{ vars.DISCORD_USER_MAP }}
+          DISCORD_LEAD_MENTION: ${{ vars.DISCORD_LEAD_MENTION }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python .github/scripts/discord_notify.py ${{ steps.mode.outputs.mode }}

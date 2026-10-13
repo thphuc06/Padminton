@@ -49,6 +49,14 @@ Mọi mốc thời gian nằm trong `config.json`:
 - `weekly_report`: deadline thứ 4, 23:59 (ngày cuối tuần học). Để `null` thì bot không nhắc.
 - `deadlines`: tuần của từng PA theo Guidelines, hạn mặc định 23:59 thứ 4 cuối tuần đó. Nếu Moodle ghi ngày khác, thêm vào `deadline_overrides`.
 
+## Bảng §2.5 Metrics (weekly report)
+08:05 thứ 4, bot đăng vào `#board-digest` bảng Metrics của tuần **00:00 thứ 4 tuần trước → 00:00 thứ 4 tuần này**, tag Lead (`DISCORD_LEAD_MENTION`):
+- **Tasks completed** = issue đã close (không tính *Close as not planned*). Task kéo sang Done mà chưa close sẽ được bot cảnh báo.
+- **Commits** = commit vào `main`, không tính merge commit.
+- **PR merged / reviewed** = PR merge trong tuần / PR có ít nhất 1 review trong tuần.
+- **Open defects** = issue đang mở có label `bug`, chỉ đếm từ PA5 (trước đó ghi `N/A – PAx`).
+Chạy tay: Actions → *Discord – board digest* → Run workflow → `metrics` (luôn lấy tuần đã kết thúc gần nhất).
+
 ## Timeline trong bản tóm tắt
 Bot đọc ngày bắt đầu/kết thúc của task trên board (view Roadmap). Tên field mặc định: `Start date` và `End date`/`Target date`. Nếu board dùng tên khác, thêm tên đó vào `start_date_fields` / `due_date_fields` trong `config.json`.
 Bản tóm tắt sáng hiện: 🔴 trễ hạn, ⏰ hạn trong 2 ngày (`due_soon_days`), 🚀 task tới ngày bắt đầu mà vẫn ở To do, và task chưa có ngày.
