@@ -60,5 +60,12 @@
   "deadline_overrides": {
     "_comment": "Mặc định hạn = 23:59 thứ 4 cuối tuần đó. Nếu Moodle ghi ngày khác, thêm vào đây, ví dụ: \"PA1 – Proposal & plan\": \"2026-10-21T23:59\""
   },
-  "remind_days_before": [7, 2, 0]
+  "remind_days_before": [7, 2, 0],
+
+  "metrics": {
+    "_comment": "Bảng §2.5 weekly report. Tuần metrics: 00:00 thứ 4 → 00:00 thứ 4 tuần sau. Defects chỉ đếm từ PA5 (issue đang mở có label bug).",
+    "window_start_weekday": "Wednesday",
+    "defect_labels": ["bug"],
+    "defects_from": ["PA5", "Final"]
+  }
 }
