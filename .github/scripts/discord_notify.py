@@ -219,10 +219,19 @@ def by_due(items: list[dict]) -> list[dict]:
     return sorted(items, key=lambda i: (i.get("due") is None, i.get("due") or ""))
 
 
-def clip(lines: list[str], limit: int = 15) -> str:
-    if len(lines) > limit:
-        lines = lines[:limit] + [f"…và {len(lines) - limit} task nữa"]
-    return "\n".join(lines) if lines else "_(trống)_"
+def clip(lines: list[str], limit: int = 15, max_chars: int = 1000) -> str:
+    """Ghép dòng cho 1 field embed: tối đa `limit` dòng và `max_chars` ký tự, không cắt ngang dòng."""
+    if not lines:
+        return "_(trống)_"
+    out: list[str] = []
+    for i, line in enumerate(lines):
+        rest = len(lines) - i
+        more = f"…và {rest} task nữa"
+        if len(out) >= limit or len("\n".join(out + [line, more])) > max_chars:
+            out.append(more)
+            break
+        out.append(line)
+    return "\n".join(out)
 
 
 def age_days(iso: str, now: dt.datetime) -> float:
@@ -249,12 +258,11 @@ def cmd_digest() -> None:
                 if i.get("start") and (dt.date.fromisoformat(i["start"][:10]) - today).days <= CONFIG["due_soon_days"]]
 
     fields = []
+    if overdue or soon:
+        summary += f"\n🔴 Trễ hạn: **{len(overdue)}** · ⏰ Hạn trong {CONFIG['due_soon_days']} ngày: **{len(soon)}**"
     if overdue:
         fields.append({"name": f"🔴 Trễ hạn ({len(overdue)})",
                        "value": clip([fmt_item(i, today=today) for i in by_due(overdue)])[:1024]})
-    if soon:
-        fields.append({"name": f"⏰ Sắp đến hạn — trong {CONFIG['due_soon_days']} ngày ({len(soon)})",
-                       "value": clip([fmt_item(i, today=today) for i in by_due(soon)])[:1024]})
     if starting:
         fields.append({"name": f"🚀 Sắp/đã tới ngày bắt đầu nhưng còn ở To do ({len(starting)})",
                        "value": clip([f"{fmt_item(i)} · bắt đầu {timeline(i)}" for i in by_due(starting)])[:1024]})
