@@ -37,7 +37,7 @@
   "weekly_report": {
     "_comment": "Deadline weekly report: thứ 4 (ngày cuối của tuần học). Để null thì bot không nhắc.",
     "deadline_weekday": "Wednesday",
-    "deadline_time": "23:59",
+    "deadline_time": "21:00",
     "path_patterns": [
       "docs/management/weekly/W{week}-status.md",
       "docs/management/weekly/W{week}-status.docx",
