@@ -46,7 +46,7 @@ Tab **Actions** → chọn workflow → **Run workflow**.
 Mọi mốc thời gian nằm trong `config.json`:
 - `course_week1_start`: ngày bắt đầu tuần 1. Tuần học chạy **thứ 5 → thứ 4** (tuần 2 = 08/10–14/10).
 - `meetings`: planning thứ 6 21:00, check-in thứ 3 21:00, ở voice Meeting. Đổi ngày thì sửa cả cron `30 13 * * 2,5` trong `discord-reminders.yml`.
-- `weekly_report`: deadline thứ 4, 23:59 (ngày cuối tuần học). Để `null` thì bot không nhắc.
+- `weekly_report`: deadline thứ 4, 21:00 (ngày cuối tuần học). Để `null` thì bot không nhắc.
 - `deadlines`: tuần của từng PA theo Guidelines, hạn mặc định 23:59 thứ 4 cuối tuần đó. Nếu Moodle ghi ngày khác, thêm vào `deadline_overrides`.
 
 ## Bảng §2.5 Metrics (weekly report)
