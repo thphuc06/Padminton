@@ -12,9 +12,9 @@ Team T05 – Padminton · Role: Business Analyst
 
 | # | Date | Tool (model) | Task / purpose | Prompt summary | How the output was used |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Not recorded | ChatGPT | PA0 problem statement and similar-product research | Help find player feedback, research studies, and product information to support the problem statement and comparison of similar products. | Source types and publication details were checked during AI-assisted research. Loan still needs to read the cited passages and record which claims are retained, revised, or removed. |
-| 2 | Not recorded | ChatGPT | PA0 soft-lock analysis | Help analyze the effects of soft locks on game organization, court booking, scope, and risks. | Pending team agreement on business rules: Loan will record the selected approach, revised rules, and how they align with the use cases. The current analysis is not a system test result. |
-| 3 | Not recorded | ChatGPT | PA0 English translation | Translate Loan’s PA0 sections from Vietnamese into English while preserving the document structure, references, and business meaning. | Pending member review: Loan will compare the translation with the Vietnamese original, check terminology consistency, and correct any wording that changes the intended requirements or team responsibilities. |
+| 1 | 2026-10-10 | ChatGPT | PA0 problem statement and similar-product research | Help find player feedback, research studies, and product information to support the problem statement and comparison of similar products. | Source types and publication details were checked during AI-assisted research. Loan still needs to read the cited passages and record which claims are retained, revised, or removed. |
+| 2 | 2026-10-11 | ChatGPT | PA0 soft-lock analysis | Help analyze the effects of soft locks on game organization, court booking, scope, and risks. | Pending team agreement on business rules: Loan will record the selected approach, revised rules, and how they align with the use cases. The current analysis is not a system test result. |
+| 3 | 2026-10-13 | ChatGPT | PA0 English translation | Translate Loan’s PA0 sections from Vietnamese into English while preserving the document structure, references, and business meaning. | Pending member review: Loan will compare the translation with the Vietnamese original, check terminology consistency, and correct any wording that changes the intended requirements or team responsibilities. |
 
 ## PA1 – Project Proposal & Plan
 
