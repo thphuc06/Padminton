@@ -39,6 +39,8 @@
     "deadline_weekday": "Wednesday",
     "deadline_time": "21:00",
     "path_patterns": [
+      "docs/management/weekly/W{week:02d}/W{week:02d}-status.docx",
+      "docs/management/weekly/W{week:02d}/W{week:02d}-status.md",
       "docs/management/weekly/W{week}-status.md",
       "docs/management/weekly/W{week}-status.docx",
       "docs/management/weekly/W{week:02d}-status.md",
