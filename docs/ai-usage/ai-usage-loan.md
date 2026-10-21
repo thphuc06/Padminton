@@ -12,16 +12,16 @@ Team T05 – Padminton · Role: Business Analyst
 
 | # | Date | Tool (model) | Task / purpose | Prompt summary | How the output was used |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 2026-10-10 | ChatGPT | PA0 problem statement and similar-product research | Help find player feedback, research studies, and product information to support the problem statement and comparison of similar products. | Source types and publication details were checked during AI-assisted research. Loan still needs to read the cited passages and record which claims are retained, revised, or removed. |
-| 2 | 2026-10-11 | ChatGPT | PA0 soft-lock analysis | Help analyze the effects of soft locks on game organization, court booking, scope, and risks. | Pending team agreement on business rules: Loan will record the selected approach, revised rules, and how they align with the use cases. The current analysis is not a system test result. |
-| 3 | 2026-10-13 | ChatGPT | PA0 English translation | Translate Loan’s PA0 sections from Vietnamese into English while preserving the document structure, references, and business meaning. | Pending member review: Loan will compare the translation with the Vietnamese original, check terminology consistency, and correct any wording that changes the intended requirements or team responsibilities. |
+| 1 | 2026-10-10 | ChatGPT | PA0 problem statement and similar-product research | Help find player feedback, research studies, and product information to support the problem statement and comparison of similar products. | Checked source types and publication details during AI-assisted research. Reading the cited passages and recording which claims to retain, revise, or remove remain pending. |
+| 2 | 2026-10-11 | ChatGPT | PA0 soft-lock analysis | Help analyze the effects of soft locks on game organization, court booking, scope, and risks. | Team agreement on business rules is pending. The selected approach, revised rules, and their alignment with the use cases will be recorded after that decision. The current analysis is not a system test result. |
+| 3 | 2026-10-13 | ChatGPT | PA0 English translation | Translate Loan’s PA0 sections from Vietnamese into English while preserving the document structure, references, and business meaning. | Member review is pending. The translation still needs comparison with the Vietnamese original, a terminology check, and corrections to any wording that changes the intended requirements or team responsibilities. |
 
 ## PA1 – Project Proposal & Plan
 
 | # | Date | Tool (model) | Task / purpose | Prompt summary | How the output was used |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 2026-10-19 | ChatGPT | §2.1 Preliminary Problem Statement review | Reviewed Section 2.1 from PA0 and compared its business description with the PA1 template and the teacher's two examples. | Loan questioned the alignment with the template and requested further review. The AI identified project-planning wording and feature-priority labels to remove from 2.1. Final wording and cited claims still require Loan's review and Linh's review. |
-| 2 | 2026-10-20 | ChatGPT | §2 Vision English drafts | Produced English versions of the PA1 Vision content for drafting and comparison. | Both versions were updated to reflect Loan's stakeholder and F09 corrections. Loan still needs to compare them for business meaning, consistent terminology and alignment with the final agreed scope. |
+| 1 | 2026-10-19 | ChatGPT | §2.1 Preliminary Problem Statement review | Reviewed Section 2.1 from PA0 and compared its business description with the PA1 template and the teacher's two examples. | Questioned the alignment with the template and requested further review. The AI identified project-planning wording and feature-priority labels to remove from 2.1. Final wording and cited claims still need self-review and Linh's review. |
+| 2 | 2026-10-20 | ChatGPT | §2 Vision English drafts | Produced English versions of the PA1 Vision content for drafting and comparison. | Both versions were updated to reflect stakeholder and F09 corrections. Final comparison for business meaning, consistent terminology and alignment with the agreed scope is pending. |
 
 ## PA2 – Software Requirements Specification
 
