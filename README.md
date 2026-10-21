@@ -34,7 +34,7 @@ To be confirmed in PA1 §3.2.
 | Path | Content |
 |---|---|
 | `/src` | Source code |
-| `/docs/management` | Project plan; weekly status reports in `/docs/management/weekly` |
+| `/docs/management` | Project plan; weekly status reports in `/docs/management/weekly/W02` … `/W10` |
 | `/docs/requirements` | Vision, SRS, use cases, mockups |
 | `/docs/design` | Architecture (C4), ADRs, UML models, UI design |
 | `/docs/test` | Test plan, test cases, test reports |
@@ -70,5 +70,5 @@ Local setup steps for the frontend and backend will be added when the project sk
 
 ## Weekly status reports
 
-- File: `docs/management/weekly/W<week>-status.docx`
+- File: `docs/management/weekly/W<week>/W<week>-status.docx` (two-digit week, e.g. `W03/W03-status.docx`)
 - Due every Wednesday at 21:00 (UTC+7), weeks 2–10.

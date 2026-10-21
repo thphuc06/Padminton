@@ -399,7 +399,7 @@ def cmd_reminders() -> None:
                 lines.append(
                     f"📝 {lead_mention()} weekly report **tuần {week}** chưa có trong repo. "
                     f"Hạn {VN_WEEKDAYS[deadline.weekday()]} {deadline:%d/%m %H:%M}, commit vào "
-                    f"`docs/management/weekly/W{week}-status.md`. Báo cáo cũ không được sửa lại."
+                    f"`docs/management/weekly/W{week:02d}/W{week:02d}-status.docx`. Báo cáo cũ không được sửa lại."
                 )
 
     if not lines:
