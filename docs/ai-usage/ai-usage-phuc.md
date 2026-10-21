@@ -8,6 +8,13 @@ Team T05 – Padminton · Role: Designer / Tester / DevOps
 - Never put secrets, API keys, .env files or personal data into AI tools.
 - Write "No AI tools were used" for a PA if none were used.
 
+## PA0 – Project Idea & Team Contract
+
+| #   | Date       | Tool (model) | Task / purpose                                     | Prompt summary                                                                   | How the output was used                                                                                                                       |
+| --- | ---------- | ------------ | -------------------------------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | 2026-10-10 | Claude       | §2.4 Main Features and §3.4 Designer responsibilities | Drafted the Main Features table (2.4) and the Designer responsibilities (3.4). | Checked against Loan's scope in 2.7 and the PA0 template. Wording and Must-have choices to be adjusted after team review.                     |
+| 2   | 2026-10-11 | Claude       | Discord and GitHub Actions workflow setup          | Set up Discord and the GitHub Actions workflow.                                  | Ran the workflow and checked it against the output. Asked the team to assess the Discord setup to make sure they were satisfied with it.      |
+
 ## PA1 – Project Proposal & Plan
 
 | #   | Date       | Tool (model)        | Task / purpose                           | Prompt summary                                                                                                | How the output was used                                                                                                                                 |
