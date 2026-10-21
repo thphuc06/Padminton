@@ -14,7 +14,7 @@ Team T05 – Padminton · Role: Business Analyst
 | --- | --- | --- | --- | --- | --- |
 | 1 | 2026-10-10 | ChatGPT | PA0 problem statement and similar-product research | Help find player feedback, research studies, and product information to support the problem statement and comparison of similar products. | Checked source types and publication details during AI-assisted research. Reading the cited passages and recording which claims to retain, revise, or remove remain pending. |
 | 2 | 2026-10-11 | ChatGPT | PA0 soft-lock analysis | Help analyze the effects of soft locks on game organization, court booking, scope, and risks. | Team agreement on business rules is pending. The selected approach, revised rules, and their alignment with the use cases will be recorded after that decision. The current analysis is not a system test result. |
-| 3 | 2026-10-13 | ChatGPT | PA0 English translation | Translate Loan’s PA0 sections from Vietnamese into English while preserving the document structure, references, and business meaning. | Member review is pending. The translation still needs comparison with the Vietnamese original, a terminology check, and corrections to any wording that changes the intended requirements or team responsibilities. |
+| 3 | 2026-10-13 | ChatGPT | PA0 English translation | Translate PA0 sections from Vietnamese into English while preserving the document structure, references, and business meaning. | Member review is pending. The translation still needs comparison with the Vietnamese original, a terminology check, and corrections to any wording that changes the intended requirements or team responsibilities. |
 
 ## PA1 – Project Proposal & Plan
 
