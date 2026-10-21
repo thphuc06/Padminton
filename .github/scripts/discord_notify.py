@@ -479,10 +479,14 @@ query($owner: String!, $name: String!, $since: GitTimestamp!, $until: GitTimesta
 
 
 def metrics_window(now: dt.datetime) -> tuple[dt.datetime, dt.datetime]:
-    """Tuần metrics = 00:00 thứ 4 → 00:00 thứ 4 tuần sau. Lấy tuần đã kết thúc gần nhất."""
-    wd = WEEKDAYS.index(CONFIG["metrics"]["window_start_weekday"])
+    """Tuần metrics = 21:00 thứ 4 → 21:00 thứ 4 tuần sau. Lấy tuần đã kết thúc gần nhất."""
+    m = CONFIG["metrics"]
+    wd = WEEKDAYS.index(m["window_end_weekday"])
     days_back = (now.weekday() - wd) % 7
-    end = dt.datetime.combine(now.date() - dt.timedelta(days=days_back), dt.time(0, 0), VN_TZ)
+    end = dt.datetime.combine(now.date() - dt.timedelta(days=days_back),
+                              dt.time.fromisoformat(m["window_end_time"]), VN_TZ)
+    if end > now:  # chạy thứ 4 trước giờ chốt -> lấy tuần trước
+        end -= dt.timedelta(days=7)
     return end - dt.timedelta(days=7), end
 
 
@@ -568,7 +572,7 @@ def current_pa(report_week: int) -> str:
 def cmd_metrics() -> None:
     now = now_vn()
     start, end = metrics_window(now)
-    report_week = course_week(end.date())  # report nộp 23:59 thứ 4 = ngày kết thúc cửa sổ metrics
+    report_week = course_week(end.date())  # report nộp thứ 4 = ngày kết thúc cửa sổ metrics
     act = load_repo_activity()
 
     def in_week(t: dt.datetime | None) -> bool:
