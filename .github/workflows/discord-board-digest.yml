@@ -5,7 +5,7 @@ on:
   schedule:
     - cron: "0 1 * * *"     # 08:00 mỗi ngày  -> tóm tắt board
     - cron: "0 5 * * 3"     # 12:00 thứ 4     -> tổng kết tuần (để viết weekly report trước 21:00 thứ 4)
-    - cron: "5 1 * * 3"     # 08:05 thứ 4     -> bảng §2.5 Metrics (tuần 00:00 thứ 4 → 00:00 thứ 4)
+    - cron: "5 14 * * 3"    # 21:05 thứ 4     -> bảng §2.5 Metrics (tuần 21:00 thứ 4 → 21:00 thứ 4)
   workflow_dispatch:
     inputs:
       mode:
@@ -38,7 +38,7 @@ jobs:
             echo "mode=${{ inputs.mode }}" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event.schedule }}" = "0 5 * * 3" ]; then
             echo "mode=weekly" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event.schedule }}" = "5 1 * * 3" ]; then
+          elif [ "${{ github.event.schedule }}" = "5 14 * * 3" ]; then
             echo "mode=metrics" >> "$GITHUB_OUTPUT"
           else
             echo "mode=digest" >> "$GITHUB_OUTPUT"

@@ -63,8 +63,9 @@
   "remind_days_before": [7, 2, 0],
 
   "metrics": {
-    "_comment": "Bảng §2.5 weekly report. Tuần metrics: 00:00 thứ 4 → 00:00 thứ 4 tuần sau. Defects chỉ đếm từ PA5 (issue đang mở có label bug).",
-    "window_start_weekday": "Wednesday",
+    "_comment": "Bảng §2.5 weekly report. Tuần metrics: 21:00 thứ 4 → 21:00 thứ 4 tuần sau (đổi giờ ở đây thì đổi cả cron metrics trong discord-board-digest.yml). Defects chỉ đếm từ PA5 (issue đang mở có label bug).",
+    "window_end_weekday": "Wednesday",
+    "window_end_time": "21:00",
     "defect_labels": ["bug"],
     "defects_from": ["PA5", "Final"],
     "_alias_comment": "Gộp tài khoản/tên git phụ vào tài khoản GitHub chính của thành viên.",

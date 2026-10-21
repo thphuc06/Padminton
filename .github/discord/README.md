@@ -50,7 +50,7 @@ Mọi mốc thời gian nằm trong `config.json`:
 - `deadlines`: tuần của từng PA theo Guidelines, hạn mặc định 23:59 thứ 4 cuối tuần đó. Nếu Moodle ghi ngày khác, thêm vào `deadline_overrides`.
 
 ## Bảng §2.5 Metrics (weekly report)
-08:05 thứ 4, bot đăng vào `#board-digest` bảng Metrics của tuần **00:00 thứ 4 tuần trước → 00:00 thứ 4 tuần này**, tag Lead (`DISCORD_LEAD_MENTION`):
+21:05 thứ 4, bot đăng vào `#board-digest` bảng Metrics của tuần **21:00 thứ 4 tuần trước → 21:00 thứ 4 tuần này**, tag Lead (`DISCORD_LEAD_MENTION`):
 - **Tasks completed** = issue đã close (không tính *Close as not planned*). Task kéo sang Done mà chưa close sẽ được bot cảnh báo.
 - **Commits** = commit vào `main`, không tính merge commit.
 - **PR merged / reviewed** = PR merge trong tuần / PR có ít nhất 1 review trong tuần.
