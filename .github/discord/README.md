@@ -56,7 +56,7 @@ Mọi mốc thời gian nằm trong `config.json`:
 - **PR merged / reviewed** = PR merge trong tuần / PR có ít nhất 1 review trong tuần.
 - **Open defects** = issue đang mở có label `bug`, chỉ đếm từ PA5 (trước đó ghi `N/A – PAx`).
 Kèm bảng **theo từng thành viên** (GitHub login): task close được assign, commit, PR merge, PR đã review (không tính PR của mình). Commit chưa gắn tài khoản GitHub hiện là `tên (chưa gắn GitHub)` → kiểm tra `git config user.email`.
-Chạy tay: Actions → *Discord – board digest* → Run workflow → `metrics` (luôn lấy tuần đã kết thúc gần nhất).
+Chạy tay: Actions → *Discord – board digest* → Run workflow → `metrics` → bảng tạm tính từ 21:00 thứ 4 gần nhất **tới thời điểm chạy** (tuần chưa chốt). Bảng chính thức là bản bot tự đăng lúc 21:05 thứ 4.
 
 ## Timeline trong bản tóm tắt
 Bot đọc ngày bắt đầu/kết thúc của task trên board (view Roadmap). Tên field mặc định: `Start date` và `End date`/`Target date`. Nếu board dùng tên khác, thêm tên đó vào `start_date_fields` / `due_date_fields` trong `config.json`.
