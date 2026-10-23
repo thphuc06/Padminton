@@ -70,7 +70,16 @@
     "window_end_time": "21:00",
     "defect_labels": ["bug"],
     "defects_from": ["PA5", "Final"],
-    "_alias_comment": "Gộp tài khoản/tên git phụ vào tài khoản GitHub chính của thành viên.",
-    "author_aliases": {"phuctran12345": "thphuc06"}
+    "_alias_comment": "Gộp tài khoản/tên git phụ vào tài khoản GitHub chính của thành viên. Key = login phụ hoặc tên git (git config user.name) của commit chưa gắn GitHub.",
+    "author_aliases": {
+      "phuctran12345": "thphuc06",
+      "Phuc": "thphuc06",
+      "Tran Hoang Phuc": "thphuc06",
+      "bloan0908": "Bloan0908",
+      "Bùi Thị Bích Loan": "Bloan0908",
+      "Khanh Linh": "nnkhlh376",
+      "Nguyễn Khánh Linh": "nnkhlh376",
+      "Huu Gia Minh": "minhnguyen1210"
+    }
   }
 }

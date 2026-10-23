@@ -487,6 +487,8 @@ def metrics_window(now: dt.datetime) -> tuple[dt.datetime, dt.datetime]:
                               dt.time.fromisoformat(m["window_end_time"]), VN_TZ)
     if end > now:  # chạy thứ 4 trước giờ chốt -> lấy tuần trước
         end -= dt.timedelta(days=7)
+    if os.environ.get("METRICS_UP_TO_NOW"):  # chạy tay: tuần đang chạy, tính tới hiện tại
+        return end, now
     return end - dt.timedelta(days=7), end
 
 
@@ -572,7 +574,9 @@ def current_pa(report_week: int) -> str:
 def cmd_metrics() -> None:
     now = now_vn()
     start, end = metrics_window(now)
-    report_week = course_week(end.date())  # report nộp thứ 4 = ngày kết thúc cửa sổ metrics
+    partial = end == now  # chạy tay: tuần chưa chốt
+    # report nộp thứ 4 = ngày chốt cửa sổ metrics
+    report_week = course_week((start + dt.timedelta(days=7) if partial else end).date())
     act = load_repo_activity()
 
     def in_week(t: dt.datetime | None) -> bool:
@@ -665,10 +669,11 @@ def cmd_metrics() -> None:
             pass
 
     repo = os.environ.get("GITHUB_REPOSITORY", "thphuc06/Padminton")
+    partial_note = " — ⏳ **tạm tính tới hiện tại, tuần chưa chốt**" if partial else ""
     content = (
         f"{lead_mention()} 📊 **Weekly metrics** (copy vào §2.5 của `W{report_week}-status`)\n"
         f"Metrics for week {VN_WEEKDAYS[start.weekday()]} {start:%d/%m %H:%M} → "
-        f"{VN_WEEKDAYS[end.weekday()]} {end:%d/%m/%Y %H:%M} ({repo})\n"
+        f"{VN_WEEKDAYS[end.weekday()]} {end:%d/%m/%Y %H:%M} ({repo}){partial_note}\n"
         f"```\n{table}\n```\n"
         f"**Theo từng thành viên (tuần này)** — dùng cho bảng Member Contribution:\n```\n{member_table}\n```\n"
         + ("\n".join(notes) + "\n" if notes else "")

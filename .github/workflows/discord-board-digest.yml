@@ -52,4 +52,6 @@ jobs:
           DISCORD_USER_MAP: ${{ vars.DISCORD_USER_MAP }}
           DISCORD_LEAD_MENTION: ${{ vars.DISCORD_LEAD_MENTION }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # chạy tay -> metrics tạm tính tới thời điểm hiện tại; chạy theo lịch -> tuần đã chốt
+          METRICS_UP_TO_NOW: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
         run: python .github/scripts/discord_notify.py ${{ steps.mode.outputs.mode }}
