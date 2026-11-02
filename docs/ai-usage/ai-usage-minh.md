@@ -26,6 +26,12 @@ Team T05 – Padminton · Role: Developer / Designer / Tester
 
 ## PA2 – Software Requirements Specification
 
+| #   | Date       | Tool (model) | Task / purpose                                 | Prompt summary                                                                                                                                       | How the output was used                                                                                                                                                                     |
+| --- | ---------- | ------------ | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | 2026-10-27 | Claude       | §5.2 Non-Functional Requirements               | Drafted section 5.2 Non-Functional Requirements using Sommerville's product, organisational and external categories.                                 | Checked each metric against PA1 §3.2–3.3 and the risk register; verified the cited standards (WCAG 2.2, OWASP) and Law No. 91/2025/QH15 on the original sources.                           |
+| 2   | 2026-10-29 | Claude       | §5.2 NFR alignment with the revised Section 5  | Updated the NFRs to match the agreed Section 5 (soft lock, external bookings, photo rule, time-based rules) and added FR/BR references.               | Compared each NFR with Table 5.3a, BR-01–BR-22 and the screen codes in Section 8; confirmed the photo limit and personal-data fields with the BA.                                           |
+| 3   | 2026-11-01 | Claude       | Review of §5.1, §7 and §8 for consistency      | Reviewed the functional requirements (5.1), use case specifications (7) and mockups (8) for consistency.                                             | Checked each reported issue against the documents and sent the confirmed ones to the section owners.                                                                                       |
+
 ## PA3 – Software Design
 
 ## PA4 – Test Plan & Test Cases
