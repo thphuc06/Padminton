@@ -26,6 +26,12 @@ Team T05 – Padminton · Role: Designer / Tester / DevOps
 
 ## PA2 – Software Requirements Specification
 
+| #   | Date       | Tool (model) | Task / purpose | Prompt summary | How the output was used |
+| --- | ---------- | ------------ | -------------- | -------------- | ----------------------- |
+| 1   | 2026-10-27 | Claude       | Visual style and guest/admin mockups in Figma | Proposed the shared visual style (colour, type and spacing tokens, component library) and built the guest and admin mockups in Figma: court list, court details, sign-in prompt, courts, operating hours and price rules, with a clickable prototype and an automated contrast check. | Reviewed each screen in Figma and checked the screen list against Vision §2.4 and PA1 WBS 2.3.1. The WCAG 2.2 AA contrast check showed the focus colour was too close to the primary button, so it was changed. Decided to keep desktop screens only. |
+| 2   | 2026-10-27 | Claude       | Player, match and admin schedule mockups | Drafted the player and match screens (sign up, profile, booking, match board, match details, host requests, my matches) and an admin schedule with manual bookings, then revised them over several rounds of my feedback. | Decided the business rules myself and had them applied: one price list for all courts, multi-slot booking, "Create a match" next to "Book now" on the slot-selection screen (G-02), group join requests within a player limit, a required self-reported skill level (FR-02), phone number from the profile, admin bookings for phone customers. Checked against Vision §2.1–2.4; sent the F01, F03 and F05 changes to Loan for the SRS and the draft player screens to Minh for review. |
+| 3   | 2026-10-27 | Claude       | Prototype / Mockups section | Filled the Prototype / Mockups section: introduction, accessibility summary, and the screen table linking each screen to its use cases and Figma frame. | Checked that every screen in the table maps to a use case (UC-01–UC-18) and links to the right Figma frame. Removed the visual-style row because it did not map to a use case. |
+
 ## PA3 – Software Design
 
 ## PA4 – Test Plan & Test Cases
