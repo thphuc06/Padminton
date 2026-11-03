@@ -25,6 +25,14 @@ Team T05 – Padminton · Role: Business Analyst
 
 ## PA2 – Software Requirements Specification
 
+| # | Date | Tool (model) | Task / purpose | Prompt summary | How the output was used |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 2026-10-24 | ChatGPT (Codex) | §5 Requirements; §6 Use Case Model; §7 Use Case Specifications | Draft the PA2 BA sections from PA0, PA1, and the template (FRs, business rules, acceptance criteria, use cases) and translate them into Vietnamese. | The draft was reviewed again in row 2; Loan decided policy and scope matters. |
+| 2 | 2026-10-27 | Claude | §5 Requirements; §6 Use Case Model; §7 Use Case Specifications | Review the draft against PA1/the PA2 template; write in Vietnamese, propose parameters, add FR/BR/AC, and redraw use cases. The draft had proposed an exception allowing F03 to convert a host's hold. | Loan requested removal of the F03 exception inconsistent with PA1 in the 29/10/2026 revision. F03 uses soft locks for available intervals; hold conversion belongs only to F09 Should. Parameters continue to follow Table 5.3a. |
+| 3 | 2026-10-29 | ChatGPT (Codex) | §2 Introduction; §3 Problem Statement; §5 Requirements; §6 Use Case Model; §7 Use Case Specifications; §9 Requirements Traceability Matrix; §10 Requirements Review | Revise F03 to book available intervals through soft locks; limit hold conversion to F09. Synchronize scope, glossary, goals, FR/BR/AC, UCs, diagrams, traceability, and prior review records. | Compare PA1 and Linh's Section 2; check that F03 rejects even the booker's own hold, F09 remains Should, soft locks are atomically replaced by bookings, and IDs remain continuous. Render to check presentation; the team continues content review before baselining. |
+| 4 | 2026-10-29 | ChatGPT (Codex) | §3 Problem Statement; §5 Requirements; §7 Use Case Specifications; §9 Requirements Traceability Matrix | Synchronize PA2 with host-defined recruitment targets and remove court-level limits; clarify AC-29 and the Suspended/Active flow in UC-07; update the ID mapping table. | Compare revisions across goals and FR/BR/AC/UC; check q ≤ a, r = a − q, IDs, parameters, and rendering. Retain the agreed F03/soft-lock flow, F09 Should, and administrator permissions; this does not replace the team's baseline review. |
+| 5 | 2026-10-29 | ChatGPT (Codex) | §3 Problem Statement; §5 Requirements; §7 Use Case Specifications; §10 Requirements Review | Add skill sorting for F07 in UC-09; synchronize G7, FR-38, BR-13, AC-35, and review records. | Compare PA1 §2.4; check the range's lowest level, both sorting directions, tie-breaking rules, and filter combinations. AC-35 data distinguishes time order from skill order. Check IDs and rendering. |
+
 ## PA3 – Software Design
 
 ## PA4 – Test Plan & Test Cases
