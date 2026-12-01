@@ -78,6 +78,13 @@ scripts/        Helper scripts (local .env, seeding)
 
    `.env` is git-ignored. `.env.example` lists every variable.
 
+   `supabase start` and `npx supabase db reset` build the schema from `supabase/migrations` and load the base configuration from `supabase/seed.sql`. To create the test accounts (PA4 Table 2.5c), add `TEST_ADMIN_PASSWORD` and `TEST_PLAYER_PASSWORD` to `.env` (at least 8 characters with letters and digits; the team shares them privately), then run:
+
+   ```bash
+   cd src/backend
+   uv run --env-file ../../.env python -m app.cli.seed accounts
+   ```
+
 2. Run the API in Docker against the local stack:
 
    ```bash
