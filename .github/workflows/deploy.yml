@@ -1,0 +1,162 @@
+# Continuous deployment to production after a successful CI run on main (PA3 ADR-005).
+# Order: database migrations -> API on Render -> SPA on Vercel -> smoke check.
+# Production is never seeded here; see bootstrap.yml for the one-time base configuration.
+#
+# Manual run:  gh workflow run deploy.yml -f dry_run=true   (read-only plan)
+#              gh workflow run deploy.yml -f dry_run=false  (real deployment of main)
+
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only run read-only commands and print the plan"
+        type: boolean
+        default: true
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  SUPABASE_CLI_VERSION: "3.4.0"
+  VERCEL_CLI_VERSION: "68.0.0"
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  deploy:
+    name: deploy
+    # Only CI runs of pushes to main (not pull requests whose branch is called main).
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: ${{ vars.WEB_BASE_URL }}
+    env:
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+      API_BASE_URL: ${{ vars.API_BASE_URL }}
+      WEB_BASE_URL: ${{ vars.WEB_BASE_URL }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+
+      - name: Check configuration
+        run: |
+          missing=""
+          for name in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_REF \
+                      RENDER_DEPLOY_HOOK_URL API_BASE_URL WEB_BASE_URL \
+                      VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error title=Deploy not configured::Missing secrets/variables in the production environment:$missing (see docs/deployment/setup.md)"
+            exit 1
+          fi
+          {
+            echo "## Production deployment"
+            echo ""
+            echo "| Item | Value |"
+            echo "|---|---|"
+            echo "| Commit | \`$SHA\` |"
+            echo "| Mode | $([ "$DRY_RUN" = "true" ] && echo "dry run (read-only)" || echo "deploy") |"
+            echo "| API | $API_BASE_URL |"
+            echo "| Web | $WEB_BASE_URL |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: supabase/setup-cli@v3
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+
+      - name: "1. Database: pending migrations (dry run)"
+        run: |
+          supabase db push --remote="$SUPABASE_PROJECT_REF" \
+            --password "$SUPABASE_DB_PASSWORD" --dry-run --yes
+
+      - name: "1. Database: apply migrations (no seed)"
+        if: env.DRY_RUN != 'true'
+        run: |
+          supabase db push --remote="$SUPABASE_PROJECT_REF" \
+            --password "$SUPABASE_DB_PASSWORD" --yes
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: "2. API: trigger the Render deploy of this commit"
+        if: env.DRY_RUN != 'true'
+        run: |
+          # The hook URL is a secret: never echo it. ref= deploys exactly this commit.
+          curl --fail --silent --show-error --output /dev/null -X POST \
+            "${RENDER_DEPLOY_HOOK_URL}&ref=${SHA}"
+          echo "Render deploy triggered for $SHA"
+
+      - name: "2. API: wait until the new release answers /health (up to ~12 min)"
+        if: env.DRY_RUN != 'true'
+        run: |
+          python3 scripts/smoke_check.py --api-url "$API_BASE_URL" \
+            --expect-commit "$SHA" --wait 720 --interval 15 --test-clock absent
+
+      - name: "2. API: current release (dry run)"
+        if: env.DRY_RUN == 'true'
+        run: |
+          python3 scripts/smoke_check.py --api-url "$API_BASE_URL" \
+            --wait 120 --interval 15 --test-clock absent \
+            || echo "::warning::The production API did not answer; a real deploy would redeploy it."
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: src/frontend/.nvmrc
+
+      - name: "3. Web: build on Vercel CLI"
+        run: |
+          npm install --global "vercel@$VERCEL_CLI_VERSION"
+          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          vercel build --prod --token="$VERCEL_TOKEN"
+
+      - name: "3. Web: deploy to production"
+        if: env.DRY_RUN != 'true'
+        run: |
+          url=$(vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN")
+          echo "| Vercel deployment | $url |" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: "4. Smoke check (health 200, test clock 404, SPA 200)"
+        if: env.DRY_RUN != 'true'
+        run: |
+          python3 scripts/smoke_check.py --api-url "$API_BASE_URL" \
+            --expect-commit "$SHA" --wait 120 --interval 10 \
+            --test-clock absent --spa-url "$WEB_BASE_URL"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Smoke check passed for \`$SHA\`." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Dry-run plan
+        if: env.DRY_RUN == 'true'
+        run: |
+          {
+            echo ""
+            echo "### Plan (nothing was changed)"
+            echo "1. \`supabase db push\` the pending migrations listed in the log (no seed)."
+            echo "2. Call the Render deploy hook for \`$SHA\` and wait for /health to report it."
+            echo "3. \`vercel deploy --prebuilt --prod\` (the build above succeeded)."
+            echo "4. Smoke check: /health 200, /test/clock 404, $WEB_BASE_URL 200."
+          } >> "$GITHUB_STEP_SUMMARY"
