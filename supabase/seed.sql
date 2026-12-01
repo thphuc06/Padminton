@@ -1,0 +1,1 @@
+-- Base seed data. Filled in by the db-schema pull request (#154).

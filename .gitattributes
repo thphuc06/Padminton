@@ -1,0 +1,7 @@
+# Keep LF in the repository and in checkouts, so scripts and SQL behave the same
+# on Windows, in Docker and on the Ubuntu CI runners.
+* text=auto eol=lf
+*.docx binary
+*.pdf binary
+*.png binary
+*.jpg binary

@@ -1,0 +1,35 @@
+# Local development: runs the API image against the local Supabase stack (PA4 Table 2.5a).
+#
+#   npx supabase start
+#   npx supabase status -o json | python scripts/local_env.py   # writes .env
+#   docker compose up --build
+#
+# The API is then served at http://localhost:8000 (health: /health, docs: /docs).
+# Inside the container, the Supabase stack on the host is reached through host.docker.internal.
+
+services:
+  api:
+    build:
+      context: src/backend
+      target: runtime
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      PORT: "8000"
+      SUPABASE_URL: ${DOCKER_SUPABASE_URL:-}
+      DATABASE_URL: ${DOCKER_DATABASE_URL:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
