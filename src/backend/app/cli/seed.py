@@ -2,6 +2,8 @@
 
     python -m app.cli.seed base-config --sql ../../supabase/seed.sql
     python -m app.cli.seed accounts
+    python -m app.cli.seed reset --sql ../../supabase/seed.sql \
+        --scenarios ../../supabase/scenarios --confirm-test-data    # test project only
 
 Environment:
   DATABASE_URL               database of the target project (local stack, test or production)
@@ -21,6 +23,7 @@ import os
 import re
 import sys
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 import httpx
@@ -173,12 +176,29 @@ def main(argv: list[str] | None = None) -> int:
     base = commands.add_parser("base-config", help="load supabase/seed.sql")
     base.add_argument("--sql", type=Path, required=True)
     commands.add_parser("accounts", help="create or update the test accounts")
+    reset = commands.add_parser(
+        "reset", help="TEST ENVIRONMENT ONLY: empty application data and reload it"
+    )
+    reset.add_argument("--sql", type=Path, required=True, help="base configuration SQL")
+    reset.add_argument("--scenarios", type=Path, help="directory of scenario *.sql files")
+    reset.add_argument("--session-date", type=date.fromisoformat, help="YYYY-MM-DD; D = +7 days")
+    reset.add_argument("--confirm-test-data", action="store_true", help="required safety flag")
     args = parser.parse_args(argv)
 
     if args.command == "base-config":
         seed_base_config(args.sql)
-    else:
+    elif args.command == "accounts":
         seed_accounts()
+    else:
+        if not args.confirm_test_data:
+            raise SystemExit("reset deletes data: pass --confirm-test-data (test project only)")
+        from app.cli.reset import reset_test_data  # local import: reset imports this module
+
+        day_d = reset_test_data(args.sql, args.scenarios, args.session_date)
+        summary = os.environ.get("GITHUB_STEP_SUMMARY")
+        if summary:
+            with open(summary, "a", encoding="utf-8") as handle:
+                handle.write(f"\nTest date **D = {day_d.isoformat()}** (session + 7 days).\n")
     return 0
 
 

@@ -239,3 +239,34 @@ def test_test_accounts_are_seeded(db: Connection) -> None:
         pytest.skip("test accounts not seeded; run `python -m app.cli.seed accounts`")
     expected = {a.email: ("admin" if a.is_admin else "player") for a in TEST_ACCOUNTS}
     assert rows == expected
+
+
+# --- Test-environment reset (PA4 Section 2.5, TR4) --------------------------------------------
+
+
+def test_reset_empties_application_data_and_keeps_test_accounts(db: Connection) -> None:
+    from app.cli.reset import clear_application_data
+
+    extra_user = create_player(db, display_name="Registered During Test")
+    insert_claim(db, owner=extra_user, court=court_id(db, "Court 1"), start=at(18), end=at(19))
+    test_emails = {a.email for a in TEST_ACCOUNTS}
+    before = db.execute(
+        text("select count(*) from auth.users where email = any(:emails)"),
+        {"emails": list(test_emails)},
+    ).scalar_one()
+
+    clear_application_data(db)
+
+    for table in ("court_claims", "courts", "venues", "price_rules"):
+        assert db.execute(text(f"select count(*) from public.{table}")).scalar_one() == 0  # noqa: S608
+    assert (
+        db.execute(
+            text("select count(*) from auth.users where id = :id"), {"id": extra_user}
+        ).scalar_one()
+        == 0
+    )
+    after = db.execute(
+        text("select count(*) from auth.users where email = any(:emails)"),
+        {"emails": list(test_emails)},
+    ).scalar_one()
+    assert after == before
