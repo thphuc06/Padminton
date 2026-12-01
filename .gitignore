@@ -21,6 +21,9 @@ build/
 .vite/
 coverage/
 
+# Vercel CLI
+.vercel/
+
 # Playwright
 test-results/
 playwright-report/

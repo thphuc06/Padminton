@@ -70,3 +70,21 @@ def test_protected_route_requires_a_valid_token(make_app) -> None:
     response = client.get("/_probe", headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 200
     assert response.json() == {"account_id": str(account_id)}
+
+
+def test_cors_allows_listed_origins_and_preview_regex(make_app) -> None:
+    app = make_app(
+        "test",
+        cors_origins="https://padminton.vercel.app",
+        cors_origin_regex=r"https://padminton-[a-z0-9-]+\.vercel\.app",
+    )
+    client = TestClient(app)
+
+    def allowed(origin: str) -> str | None:
+        response = client.get("/health", headers={"Origin": origin})
+        return response.headers.get("access-control-allow-origin")
+
+    assert allowed("https://padminton.vercel.app") == "https://padminton.vercel.app"
+    preview = "https://padminton-git-feat-x-team.vercel.app"
+    assert allowed(preview) == preview
+    assert allowed("https://evil.example") is None
