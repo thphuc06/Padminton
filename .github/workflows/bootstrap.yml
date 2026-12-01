@@ -1,0 +1,100 @@
+# One-time (idempotent) bootstrap of a hosted Supabase project: base configuration
+# (supabase/seed.sql, PA4 Table 2.5d) and the test accounts (PA4 Table 2.5c).
+# Never loads scenario data and never deletes anything. Run it after the migrations exist
+# on the target (deploy.yml for production, deploy-test-env.yml for test).
+#
+#   gh workflow run bootstrap.yml -f target=production -f dry_run=true
+#   gh workflow run bootstrap.yml -f target=production -f dry_run=false
+
+name: Bootstrap
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "GitHub environment to bootstrap"
+        type: choice
+        options: [test, production]
+        default: test
+      dry_run:
+        description: "Only check the connection and print the plan"
+        type: boolean
+        default: true
+
+concurrency:
+  group: bootstrap-${{ inputs.target }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.13.9"
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  bootstrap:
+    name: bootstrap
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: ${{ inputs.target }}
+    env:
+      DRY_RUN: ${{ inputs.dry_run }}
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      TEST_ADMIN_PASSWORD: ${{ secrets.TEST_ADMIN_PASSWORD }}
+      TEST_PLAYER_PASSWORD: ${{ secrets.TEST_PLAYER_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check configuration
+        run: |
+          missing=""
+          for name in SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY DATABASE_URL \
+                      TEST_ADMIN_PASSWORD TEST_PLAYER_PASSWORD; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error title=Bootstrap not configured::Missing in environment ${{ inputs.target }}:$missing"
+            exit 1
+          fi
+
+      - uses: astral-sh/setup-uv@v10.4.0  # this action publishes no major-version tag
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: src/backend/uv.lock
+
+      - name: Check the database (read-only)
+        working-directory: src/backend
+        run: |
+          uv sync --frozen --no-dev
+          uv run --no-dev python - <<'PY'
+          import os
+          from sqlalchemy import create_engine, text
+          from app.cli.seed import sqlalchemy_url
+          engine = create_engine(sqlalchemy_url(os.environ["DATABASE_URL"]))
+          with engine.connect() as connection:
+              for table in ("venues", "courts", "price_rules", "user_profiles"):
+                  count = connection.execute(text(f"select count(*) from public.{table}")).scalar_one()
+                  print(f"{table}: {count} row(s)")
+          PY
+
+      - name: Load base configuration and test accounts
+        if: env.DRY_RUN != 'true'
+        working-directory: src/backend
+        run: |
+          uv run --no-dev python -m app.cli.seed base-config --sql ../../supabase/seed.sql
+          uv run --no-dev python -m app.cli.seed accounts
+          echo "Bootstrap of **${{ inputs.target }}** done: base configuration and 8 test accounts." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Dry-run plan
+        if: env.DRY_RUN == 'true'
+        run: |
+          {
+            echo "### Bootstrap plan for ${{ inputs.target }} (nothing was changed)"
+            echo "1. Upsert the venue, the 17:00-21:00 peak price and Courts 1-4 (supabase/seed.sql)."
+            echo "2. Create or update admin1, admin2 and playera-playerf; promote the admins."
+          } >> "$GITHUB_STEP_SUMMARY"
