@@ -1,0 +1,53 @@
+[project]
+name = "padminton-api"
+version = "0.1.0"
+description = "Padminton REST API (FastAPI modular monolith, PA3 ADR-001)"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.165.0",
+    "httpx>=0.29.0",
+    "psycopg[binary]>=3",
+    "pydantic-settings>=2.16.3",
+    "pyjwt[crypto]>=2.15.1",
+    "sqlalchemy>=2",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/W pycodestyle, F pyflakes, I isort, B bugbear, UP pyupgrade, DTZ naive datetimes (PA3 ADR-004),
+# S bandit subset, SIM simplify, RUF ruff-specific
+select = ["E", "W", "F", "I", "B", "UP", "DTZ", "S", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "db: needs the local Supabase stack (DATABASE_URL); see docs/test/test-conventions.md",
+]
+
+[tool.coverage.run]
+# NFR-13: coverage is measured on the business-rule modules only (PA4 Table 2.6).
+source = ["app/services", "app/domain"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
