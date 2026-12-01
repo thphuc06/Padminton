@@ -58,7 +58,56 @@ git clone https://github.com/thphuc06/Padminton.git
 cd Padminton
 ```
 
-Local setup steps for the frontend and backend will be added when the project skeleton is created (week 8, PA4).
+### Local setup
+
+Extra tools: [uv](https://docs.astral.sh/uv/) (Python package manager). The Supabase CLI runs through `npx`, so it needs no separate install.
+
+```
+src/backend/    FastAPI API (api → services → repositories; domain, adapters, core)
+src/frontend/   React + TypeScript SPA (Vite)
+supabase/       Supabase CLI project: config.jsonc, migrations/, seed.sql
+scripts/        Helper scripts (local .env, seeding)
+```
+
+1. Start the local Supabase stack (Docker Desktop must be running) and write `.env`:
+
+   ```bash
+   npx supabase start
+   npx supabase status -o json | python scripts/local_env.py
+   ```
+
+   `.env` is git-ignored. `.env.example` lists every variable.
+
+2. Run the API in Docker against the local stack:
+
+   ```bash
+   docker compose up --build
+   ```
+
+   It serves `http://localhost:8000/health` and the API docs at `http://localhost:8000/docs`.
+
+3. Run the web client:
+
+   ```bash
+   cd src/frontend
+   npm ci
+   npm run dev
+   ```
+
+   Open `http://localhost:5173`. The page shows "Server is online" once `/health` answers.
+
+4. Run the backend checks without Docker:
+
+   ```bash
+   cd src/backend
+   uv sync
+   uv run ruff check . && uv run ruff format --check .
+   uv run pytest --cov
+   ```
+
+   See [docs/test/test-conventions.md](docs/test/test-conventions.md) for the test rules.
+
+Stop everything with `docker compose down` and `npx supabase stop`.
 
 ## Workflow
 
