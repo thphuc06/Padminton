@@ -1,0 +1,2 @@
+# Ruff settings for scripts/ (same rules as the API).
+extend = "src/backend/pyproject.toml"

@@ -50,7 +50,7 @@ def build_values(status: dict[str, str]) -> dict[str, str]:
         "SUPABASE_SERVICE_ROLE_KEY": status["SERVICE_ROLE_KEY"],
         "SUPABASE_JWT_SECRET": status["JWT_SECRET"],
         "DATABASE_URL": db_url,
-        "CORS_ORIGINS": "http://localhost:5173,http://127.0.0.1:5173",
+        "CORS_ORIGINS": "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173",
         "DOCKER_SUPABASE_URL": in_docker(api_url),
         "DOCKER_DATABASE_URL": in_docker(db_url),
         "VITE_API_BASE_URL": "http://localhost:8000",
