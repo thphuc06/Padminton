@@ -25,10 +25,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     clock: Clock = TestClock() if settings.test_clock_enabled else SystemClock()
     app.state.clock = clock
 
-    if settings.cors_origin_list:
+    if settings.cors_origin_list or settings.cors_origin_regex:
         app.add_middleware(
             CORSMiddleware,
             allow_origins=settings.cors_origin_list,
+            allow_origin_regex=settings.cors_origin_regex or None,
             allow_methods=["*"],
             allow_headers=["Authorization", "Content-Type"],
         )

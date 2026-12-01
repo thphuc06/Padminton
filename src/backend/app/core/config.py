@@ -42,6 +42,9 @@ class Settings(BaseSettings):
 
     # Comma-separated list of allowed browser origins.
     cors_origins: str = ""
+    # Optional regular expression for extra origins, e.g. the Vercel preview deployments
+    # of the test environment: https://padminton-[a-z0-9-]+\.vercel\.app
+    cors_origin_regex: str = ""
 
     # Business time zone (BR-02, NFR-07). Instants are stored as timestamptz in UTC.
     business_timezone: str = "Asia/Ho_Chi_Minh"
