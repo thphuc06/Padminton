@@ -1,5 +1,8 @@
 ﻿# Padminton
 
+[![CI](https://github.com/thphuc06/Padminton/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/thphuc06/Padminton/actions/workflows/ci.yml)
+[![Deploy](https://github.com/thphuc06/Padminton/actions/workflows/deploy.yml/badge.svg)](https://github.com/thphuc06/Padminton/actions/workflows/deploy.yml)
+
 Padminton – a web application that helps badminton players book courts and find other players to join their games.
 
 Team T05 · Introduction to Software Engineering · University of Science, VNU-HCM (HCMUS).
@@ -33,14 +36,32 @@ To be confirmed in PA1 §3.2.
 
 | Path | Content |
 |---|---|
-| `/src` | Source code |
+| `/src/backend` | FastAPI API (Python 3.12), Dockerfile |
+| `/src/frontend` | React + TypeScript SPA (Vite), Playwright tests in `e2e/` |
+| `/supabase` | Supabase CLI project: `migrations/` (schema), `seed.sql` (base configuration), `scenarios/` (test data) |
+| `/scripts` | CI/CD helpers: local `.env`, coverage gate, smoke check |
+| `/docs/deployment` | Hosting setup (Supabase, Render, Vercel, GitHub) |
 | `/docs/management` | Project plan; weekly status reports in `/docs/management/weekly/W02` … `/W10` |
 | `/docs/requirements` | Vision, SRS, use cases, mockups |
 | `/docs/design` | Architecture (C4), ADRs, UML models, UI design |
 | `/docs/test` | Test plan, test cases, test reports |
 | `/docs/ai-usage` | AI usage logs |
 | `/pa/PA1` … `/pa/PA5` | One sub-folder per PA submission (PDF + source files) |
-| `/.github` | GitHub Actions (Discord notifications, CI) |
+| `/.github` | GitHub Actions: CI/CD workflows and Discord notifications |
+
+### How the code maps to the PA3 architecture
+
+| PA3 element | Code |
+|---|---|
+| Single-page application (C4 container) | `src/frontend/` |
+| API Application, API layer: routers, Accounts & Access Control | `src/backend/app/api/` (`deps.py`: JWT check, 401) |
+| Service layer: BookingService, RecruitmentService, ScheduleService … | `src/backend/app/services/` |
+| Domain: entities, IntervalPolicy, PricePolicy, AccessPolicy, PolicyParameters | `src/backend/app/domain/` |
+| Data access: RepositorySet, UnitOfWork | `src/backend/app/repositories/` |
+| Adapters: TokenAdapter (Supabase Auth), ImageStore (Supabase Storage) | `src/backend/app/adapters/` |
+| Clock & Policy Parameters (ADR-004) | `src/backend/app/core/clock.py`, `app/domain/policy_parameters.py` |
+| Database, File Storage (PA3 Section 5) | `supabase/migrations/` |
+| Deployment (PA3 Figure 3.5, ADR-005) | `src/backend/Dockerfile`, `.github/workflows/` |
 
 ## Setup
 
@@ -116,9 +137,84 @@ scripts/        Helper scripts (local .env, seeding)
 
 Stop everything with `docker compose down` and `npx supabase stop`.
 
+## CI/CD
+
+```
+pull request ──► CI (lint, backend-tests, frontend-build, e2e) + Vercel preview
+     │ 1 approval + all checks green
+     ▼
+merge into main ──► CI on main ──success──► Deploy
+                                             1. supabase db push (migrations only, never seed)
+                                             2. Render deploy hook ──► wait for /health to report the commit
+                                             3. vercel deploy --prebuilt --prod
+                                             4. smoke check: /health 200, /test/clock 404, SPA 200
+```
+
+| Workflow | Trigger | What it does |
+|---|---|---|
+| [`ci.yml`](.github/workflows/ci.yml) | every pull request, push to `main` | `lint`, `backend-tests` (pytest in the API image against the local Supabase stack, coverage gate ≥ 70% lines of `app/services` + `app/domain`, NFR-13; test-clock guard, TR2), `frontend-build`, `e2e` (Playwright on Chromium, Firefox, WebKit) |
+| [`preview.yml`](.github/workflows/preview.yml) | pull requests that change `src/frontend` | Vercel preview against the test API; one PR comment with the URL |
+| [`deploy.yml`](.github/workflows/deploy.yml) | CI success on `main`; manual with `dry_run` | Production deployment in the order above |
+| [`deploy-test-env.yml`](.github/workflows/deploy-test-env.yml) | manual | System test environment: test project migrations, optional data reset (D = session + 7 days), Render test service with the test clock, Vercel preview |
+| [`bootstrap.yml`](.github/workflows/bootstrap.yml) | manual | Base configuration and test accounts on the test or production project (idempotent, never deletes) |
+
+**Required checks** on `main`: `lint`, `backend-tests`, `frontend-build`, `e2e`.
+
+### Run the CI checks locally
+
+```bash
+# all commands from the repository root
+# lint
+(cd src/backend && uv run ruff check . ../../scripts && uv run ruff format --check . ../../scripts)
+(cd src/frontend && npm run lint && npm run typecheck)
+
+# backend-tests (local Supabase stack running, .env written by scripts/local_env.py)
+(cd src/backend && REQUIRE_DB=1 uv run --env-file ../../.env pytest --cov --cov-report=xml)
+python scripts/coverage_gate.py src/backend/coverage.xml --min 70
+
+# test-clock guard
+docker build -t padminton-api src/backend && docker run -d --rm -p 8001:8000 padminton-api
+python scripts/smoke_check.py --api-url http://localhost:8001 --test-clock absent --wait 30
+
+# frontend-build and e2e (API running on :8000 via docker compose)
+(cd src/frontend && npm run build && npm run e2e)
+```
+
+### Deployments by hand
+
+```bash
+gh workflow run deploy.yml -f dry_run=true                                  # read-only plan
+gh workflow run deploy.yml -f dry_run=false                                 # deploy main to production
+gh workflow run deploy-test-env.yml -f dry_run=false -f reset_data=true     # prepare a test session
+gh workflow run bootstrap.yml -f target=test -f dry_run=false               # base data + test accounts
+```
+
+**Cold start.** The free Render services sleep after 15 minutes without traffic and need up to about 90 s to wake (NFR-09). Open `<API URL>/health` a few minutes before every test session and demo (PA4 TR6). The web page shows "Waking up the server…" meanwhile.
+
+### Secrets and variables
+
+Values live only in the dashboards and in GitHub (Settings → Secrets and variables → Actions). Never in the repository (PA4 TM6). Step-by-step setup: [docs/deployment/setup.md](docs/deployment/setup.md).
+
+| Name | Kind | Set in | Used by |
+|---|---|---|---|
+| `VERCEL_TOKEN` | secret | repository | deploy, preview, deploy-test-env |
+| `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | variable | repository | deploy, preview, deploy-test-env |
+| `SUPABASE_ACCESS_TOKEN` | secret | repository | deploy, deploy-test-env |
+| `SUPABASE_PROJECT_REF` | variable | environments `production`, `test` | deploy, deploy-test-env |
+| `SUPABASE_DB_PASSWORD` | secret | environments `production`, `test` | deploy, deploy-test-env |
+| `SUPABASE_URL` | variable | environments `production`, `test` | deploy-test-env, bootstrap |
+| `SUPABASE_SERVICE_ROLE_KEY` | secret | environments `production`, `test` | deploy-test-env, bootstrap |
+| `DATABASE_URL` | secret | environments `production`, `test` | deploy-test-env, bootstrap |
+| `TEST_ADMIN_PASSWORD`, `TEST_PLAYER_PASSWORD` | secret | environments `production`, `test` | deploy-test-env, bootstrap |
+| `RENDER_DEPLOY_HOOK_URL` | secret | environments `production`, `test` | deploy, deploy-test-env |
+| `API_BASE_URL` | variable | environments `production`, `test` | deploy, deploy-test-env |
+| `WEB_BASE_URL` | variable | environment `production` | deploy |
+
+The API's runtime settings (`APP_ENV`, `SUPABASE_*`, `DATABASE_URL`, `CORS_ORIGINS`, `CORS_ORIGIN_REGEX`) are set on the Render services. The web client's `VITE_*` settings are set in the Vercel project (Production and Preview). CI needs no secret: it uses the local Supabase stack and random, masked test-account passwords.
+
 ## Workflow
 
-- `main` is protected: every change goes through a pull request with at least 1 approval.
+- `main` is protected: every change goes through a pull request with at least 1 approval and the four required CI checks.
 - Branch naming: `feat/…`, `fix/…`, `docs/…`, `chore/…`.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) (e.g. `feat: add court search`, `docs: update SRS`).
 - Issue titles start with the PA they belong to, e.g. `[PA1] …`.
