@@ -1,0 +1,267 @@
+# CI on every pull request and on main (PA4 Table 2.3 regression, NFR-13).
+# Job names are stable because they are required status checks:
+#   lint, backend-tests, frontend-build, e2e
+# Runners stay on UTC on purpose; TZ is never set (PA4 TR3).
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # Pinned versions (PA4 TR5). Playwright is pinned in src/frontend/package-lock.json,
+  # Python packages in src/backend/uv.lock.
+  PYTHON_VERSION: "3.12"
+  UV_VERSION: "0.13.9"
+  SUPABASE_CLI_VERSION: "3.4.0"
+  COVERAGE_MIN: "70"
+  # Supabase services not needed by the tests; skipping them makes `supabase start` faster.
+  SUPABASE_EXCLUDE: studio,imgproxy,mailpit,edge-runtime,logflare,vector,realtime,postgres-meta,supavisor
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: src/backend/uv.lock
+
+      - name: Ruff (backend and scripts)
+        working-directory: src/backend
+        run: |
+          uv sync --frozen
+          uv run ruff check . ../../scripts
+          uv run ruff format --check . ../../scripts
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: src/frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: src/frontend/package-lock.json
+
+      - name: ESLint and TypeScript
+        working-directory: src/frontend
+        run: |
+          npm ci
+          npm run lint
+          npm run typecheck
+
+  backend-tests:
+    name: backend-tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Generate throwaway test-account passwords (masked)
+        run: |
+          for name in TEST_ADMIN_PASSWORD TEST_PLAYER_PASSWORD; do
+            value="Ci$(openssl rand -hex 12)9"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+
+      - uses: supabase/setup-cli@v3
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+
+      - name: Start the local Supabase stack
+        run: supabase start -x "$SUPABASE_EXCLUDE"
+
+      - name: Reset the database (migrations + seed)
+        run: supabase db reset
+
+      - name: Export Supabase settings (values masked, never echoed)
+        run: supabase status -o json 2>/dev/null | python3 scripts/local_env.py --github-env
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build the API test image
+        uses: docker/build-push-action@v7
+        with:
+          context: src/backend
+          target: test
+          tags: padminton-api:test
+          load: true
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+
+      - name: Run pytest with coverage inside the API image
+        run: |
+          mkdir -p reports && chmod 777 reports
+          docker run --rm --network host \
+            -e APP_ENV=local -e REQUIRE_DB=1 \
+            -e SUPABASE_URL -e SUPABASE_ANON_KEY -e SUPABASE_SERVICE_ROLE_KEY \
+            -e SUPABASE_JWT_SECRET -e DATABASE_URL \
+            -e TEST_ADMIN_PASSWORD -e TEST_PLAYER_PASSWORD \
+            -v "$PWD/reports:/reports" \
+            padminton-api:test \
+            pytest --cov --cov-report=xml:/reports/coverage.xml \
+              --cov-report=html:/reports/htmlcov --cov-report=term \
+              --junitxml=/reports/junit.xml
+
+      - name: Coverage gate (NFR-13, at least ${{ env.COVERAGE_MIN }}% lines)
+        run: python3 scripts/coverage_gate.py reports/coverage.xml --min "$COVERAGE_MIN"
+
+      - name: Upload coverage and test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-coverage
+          path: reports/
+          if-no-files-found: warn
+
+      - name: Build the API runtime image
+        uses: docker/build-push-action@v7
+        with:
+          context: src/backend
+          target: runtime
+          tags: padminton-api:runtime
+          load: true
+          cache-from: type=gha,scope=api
+
+      - name: Test-clock guard (TR2) - production configuration
+        run: |
+          docker run -d --name api-prod -p 8000:8000 -e APP_ENV=production padminton-api:runtime
+          python3 scripts/smoke_check.py --api-url http://localhost:8000 \
+            --test-clock absent --wait 60 --interval 2
+          docker rm -f api-prod
+
+  frontend-build:
+    name: frontend-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: src/frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: src/frontend/package-lock.json
+
+      - name: Build with placeholder settings
+        working-directory: src/frontend
+        env:
+          VITE_API_BASE_URL: https://api.example.invalid
+          VITE_SUPABASE_URL: https://project.example.invalid
+          VITE_SUPABASE_ANON_KEY: placeholder-anon-key
+        run: |
+          npm ci
+          npm run build
+
+  e2e:
+    name: e2e
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Look for Playwright tests
+        id: detect
+        run: |
+          if compgen -G "src/frontend/e2e/**/*.spec.ts" > /dev/null \
+            || compgen -G "src/frontend/e2e/*.spec.ts" > /dev/null; then
+            echo "has_tests=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_tests=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=e2e::No Playwright tests in src/frontend/e2e yet; job passes without running."
+            echo "No Playwright tests yet (src/frontend/e2e/*.spec.ts). The job passes so it can already be a required check." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Generate throwaway test-account passwords (masked)
+        if: steps.detect.outputs.has_tests == 'true'
+        run: |
+          for name in TEST_ADMIN_PASSWORD TEST_PLAYER_PASSWORD; do
+            value="Ci$(openssl rand -hex 12)9"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+
+      - uses: supabase/setup-cli@v3
+        if: steps.detect.outputs.has_tests == 'true'
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+
+      - name: Start and seed the local Supabase stack
+        if: steps.detect.outputs.has_tests == 'true'
+        run: |
+          supabase start -x "$SUPABASE_EXCLUDE"
+          supabase db reset
+          supabase status -o json 2>/dev/null | python3 scripts/local_env.py --github-env
+
+      - uses: docker/setup-buildx-action@v4
+        if: steps.detect.outputs.has_tests == 'true'
+
+      - name: Build the API runtime image
+        if: steps.detect.outputs.has_tests == 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: src/backend
+          target: runtime
+          tags: padminton-api:runtime
+          load: true
+          cache-from: type=gha,scope=api
+
+      - name: Start the API with the test clock (APP_ENV=test)
+        if: steps.detect.outputs.has_tests == 'true'
+        run: |
+          docker run -d --name api --network host \
+            -e APP_ENV=test -e PORT=8000 -e CORS_ORIGINS=http://localhost:4173 \
+            -e SUPABASE_URL -e SUPABASE_ANON_KEY -e SUPABASE_SERVICE_ROLE_KEY \
+            -e SUPABASE_JWT_SECRET -e DATABASE_URL \
+            padminton-api:runtime
+          python3 scripts/smoke_check.py --api-url http://localhost:8000 \
+            --test-clock present --wait 60 --interval 2
+
+      - uses: actions/setup-node@v7
+        if: steps.detect.outputs.has_tests == 'true'
+        with:
+          node-version-file: src/frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: src/frontend/package-lock.json
+
+      - name: Install dependencies and Playwright browsers
+        if: steps.detect.outputs.has_tests == 'true'
+        working-directory: src/frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium firefox webkit
+
+      - name: Run Playwright (Chromium, Firefox, WebKit)
+        if: steps.detect.outputs.has_tests == 'true'
+        working-directory: src/frontend
+        env:
+          CI: "true"
+          API_BASE_URL: http://localhost:8000
+          VITE_API_BASE_URL: http://localhost:8000
+        run: |
+          export VITE_SUPABASE_URL="$SUPABASE_URL" VITE_SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+          npm run e2e
+
+      - name: Upload the Playwright report
+        if: failure() && steps.detect.outputs.has_tests == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            src/frontend/playwright-report/
+            src/frontend/test-results/
+          retention-days: 14
