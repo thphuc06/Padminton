@@ -48,7 +48,7 @@ Name test files `test_<module>.py` and test functions `test_<expected behaviour>
 
 ```bash
 cd src/backend
-uv run pytest                                   # all tests
+uv run --env-file ../../.env pytest             # all tests (db tests need the local stack)
 uv run pytest tests/unit                        # unit only
 uv run pytest --cov --cov-report=term-missing   # with coverage
 uv run ruff check . && uv run ruff format --check .
