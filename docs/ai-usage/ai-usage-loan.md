@@ -46,4 +46,9 @@ Team T05 – Padminton · Role: Business Analyst
 
 ## PA4 – Test Plan & Test Cases
 
+| # | Date | Tool (model) | Task / purpose | Prompt summary | How the output was used |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 2026-11-25 | Claude | §4.1–4.2 Draft acceptance test cases, specifications and notation table | Supported drafting the acceptance test cases TC-70–TC-89 in Section 4.1, the six specifications in Section 4.2 (TC-73, TC-74, TC-77, TC-80, TC-85, TC-86) and the notation table. | Each test case was compared with the PA2 acceptance criteria, business rules and use cases, the PA3 parameters and the PA3 mockups of G-02, M-03 and P-03. Changed after review: the two cancellation cases were merged into TC-75 to keep the TC-70–TC-89 range; TC-85 was added for UC-14; TC-78 got the AC-35b run; button names were aligned with PA3 ("Book now", "Confirm booking", "Publish and hold court"); test accounts follow Table 2.5c; expected prices were added; specification headings follow the team numbering. |
+| 2 | 2026-11-30 | Claude | §3.1–3.2 Review test design and TC-40–TC-69 | Supported the review of Minh's Section 3.2 and TC-40–TC-69 and Linh's Section 3.1. | Each finding was checked against PA2 and PA3 before it was sent to the section owner. Loan chose which findings to report, for example the TC-83 → TC-86 reference in DT-3, the BR-03 start-time boundary and the missing group skill-range partition. |
+
 ## PA5 – Implementation, Testing & Deployment
