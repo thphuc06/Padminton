@@ -7,8 +7,8 @@ FastAPI application of Padminton. See the repository README for local setup and 
 | Package | Content | Depends on |
 |---|---|---|
 | `app/api` | Routers (`routes/`), request/response models, `deps.py` (authentication, services), `errors.py` (error format) | services, domain |
-| `app/services` | Business operations and their transaction (`AuthService`, `ProfileService`, …); `ports.py` holds the interfaces they use | domain, `ports` |
-| `app/domain` | Rules without HTTP or SQL: enums, `Actor`, `AccessPolicy`, errors, validation, policy parameters | nothing |
+| `app/services` | Business operations and their transaction (`AuthService`, `ProfileService`, `ScheduleService`, …); `ports.py` holds the interfaces they use | domain, `ports` |
+| `app/domain` | Rules without HTTP or SQL: enums, `Actor`, `AccessPolicy`, errors, validation, policy parameters, venue and courts, `CourtInterval`/`IntervalPolicy` (BR-03), `PricePolicy` (BR-05), slot labels (FR-09) | nothing |
 | `app/repositories` | SQL over the Section 5 schema, `UnitOfWork` row locks | domain |
 | `app/adapters` | Supabase: `TokenAdapter` (JWT), `SupabaseIdentityProvider` (Auth Admin API) | services (`ports`) |
 
@@ -52,5 +52,11 @@ Coverage is measured on `app/services` and `app/domain` (≥ 70% lines, NFR-13);
 | POST | `/auth/register` | public | UC-01 (creates a player; `201`) |
 | GET | `/me` | logged in | own profile and role (after log-in, UC-02) |
 | PATCH | `/me/profile` | player | UC-13 (`phone` and/or `skill_level`) |
+| GET | `/venue` | public | FR-07 (hours, time zone, slot length, base and peak prices) |
+| GET | `/courts` | public | FR-07 (courts and their status) |
+| GET | `/courts/{court_id}` | public | FR-07 (one court; `404` if unknown) |
+| GET | `/schedule?date=&court_id=` | public | UC-04, FR-08–FR-09 (one label per slot; `date` defaults to today in Asia/Ho_Chi_Minh, `court_id` to every court) |
+
+Slot labels: `booked` > `held` (`held_kind`: `recruitment_hold` or `soft_lock`) > `unavailable` (`unavailable_reason`: `past` or `suspended`) > `available`. A hold or soft lock stops blocking at `expires_at` by server time, with no background job (ADR-004). The schedule never returns who holds a slot (BR-16, NFR-15).
 
 The full contract is the OpenAPI document at `/docs` (PA3 DG-07).
