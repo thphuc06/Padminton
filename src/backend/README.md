@@ -56,6 +56,10 @@ Coverage is measured on `app/services` and `app/domain` (≥ 70% lines, NFR-13);
 | GET | `/courts` | public | FR-07 (courts and their status) |
 | GET | `/courts/{court_id}` | public | FR-07 (one court; `404` if unknown) |
 | GET | `/schedule?date=&court_id=` | public | UC-04, FR-08–FR-09 (one label per slot; `date` defaults to today in Asia/Ho_Chi_Minh, `court_id` to every court) |
+| PUT | `/booking-attempts/{operation_id}` | player | UC-05/UC-14: start or resume the same direct booking attempt, with its quote and unchanged expiry |
+| POST | `/booking-attempts/{lock_id}/confirm` | player, owner | UC-05: confirm the lock with its operation ID, headcount and accepted total. A changed price returns `409 price_changed` with `error.quote`. |
+| DELETE | `/booking-attempts/{operation_id}/{lock_id}` | player, owner | UC-05 A1: release an unconfirmed attempt |
+| GET | `/bookings/me` | player | FR-14: the caller's bookings, in start-time order |
 
 Slot labels: `booked` > `held` (`held_kind`: `recruitment_hold` or `soft_lock`) > `unavailable` (`unavailable_reason`: `past` or `suspended`) > `available`. A hold or soft lock stops blocking at `expires_at` by server time, with no background job (ADR-004). The schedule never returns who holds a slot (BR-16, NFR-15).
 

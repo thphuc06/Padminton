@@ -6,11 +6,13 @@ Repositories and adapters implement them; unit tests replace them with in-memory
 
 from collections.abc import Sequence
 from datetime import datetime
-from typing import Protocol
+from typing import Literal, Protocol
 from uuid import UUID
 
 from app.domain.account import AccountProfile, Registration
+from app.domain.booking import Booking, SoftLock
 from app.domain.enums import Role, SkillLevel
+from app.domain.interval import CourtInterval
 from app.domain.schedule import CourtOccupancy
 from app.domain.venue import Court, VenueConfig
 
@@ -88,3 +90,34 @@ class ClaimRepository(Protocol):
     ) -> list[CourtOccupancy]:
         """Active claims of these courts that overlap [start, end), without owner data."""
         ...
+
+
+class ClaimAvailability(Protocol):
+    def has_overlap(
+        self, interval: CourtInterval, now: datetime, *, excluding: int | None = None
+    ) -> bool: ...
+
+    def expire_stale_claims(self, interval: CourtInterval, now: datetime) -> None: ...
+
+
+class VenueShareLock(Protocol):
+    def lock_venue(self, mode: Literal["share"]) -> None: ...
+
+
+class BookingRepository(Protocol):
+    def find_lock(self, operation_id: UUID, *, for_update: bool = False) -> SoftLock | None: ...
+
+    def create_direct_lock(
+        self,
+        owner_id: UUID,
+        operation_id: UUID,
+        interval: CourtInterval,
+        now: datetime,
+        expires_at: datetime,
+    ) -> int | None: ...
+
+    def release(self, lock_id: int, now: datetime) -> None: ...
+
+    def confirm(self, lock: SoftLock, headcount: int, total: int, now: datetime) -> Booking: ...
+
+    def list_for_player(self, owner_id: UUID) -> list[Booking]: ...

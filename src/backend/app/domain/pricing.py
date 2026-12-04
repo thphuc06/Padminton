@@ -20,6 +20,7 @@ class Quote:
     end: datetime
     slot_prices: tuple[int, ...]
     total: int
+    peak_slots: tuple[bool, ...]
 
 
 class PricePolicy:
@@ -33,9 +34,14 @@ class PricePolicy:
     def quote(self, interval: CourtInterval, venue: VenueConfig) -> Quote:
         """Price every slot of the interval (it must consist of whole slots, BR-03)."""
         prices: list[int] = []
+        peak_slots: list[bool] = []
         start = interval.start
         while start < interval.end:
             prices.append(self.slot_price(start, venue))
+            local = start.astimezone(BUSINESS_TZ)
+            peak_slots.append(
+                any(rule.covers(local.hour * 60 + local.minute) for rule in venue.price_rules)
+            )
             start += self._slot_length
         return Quote(
             court_id=interval.court_id,
@@ -43,4 +49,5 @@ class PricePolicy:
             end=interval.end,
             slot_prices=tuple(prices),
             total=sum(prices),
+            peak_slots=tuple(peak_slots),
         )
