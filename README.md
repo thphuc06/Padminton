@@ -153,10 +153,10 @@ merge into main ──► CI on main ──success──► Deploy
 | Workflow | Trigger | What it does |
 |---|---|---|
 | [`ci.yml`](.github/workflows/ci.yml) | every pull request, push to `main` | `lint`, `backend-tests` (pytest in the API image against the local Supabase stack, coverage gate ≥ 70% lines of `app/services` + `app/domain`, NFR-13; test-clock guard, TR2), `frontend-build`, `e2e` (Playwright on Chromium, Firefox, WebKit) |
-| [`preview.yml`](.github/workflows/preview.yml) | pull requests that change `src/frontend` | Vercel preview against the test API; one PR comment with the URL |
+| [`preview.yml`](.github/workflows/preview.yml) | pull requests that change `src/frontend` | Vercel preview; one PR comment with the URL. **Previews call the production API**, see the rule below |
 | [`deploy.yml`](.github/workflows/deploy.yml) | CI success on `main`; manual with `dry_run` | Production deployment in the order above |
-| [`deploy-test-env.yml`](.github/workflows/deploy-test-env.yml) | manual | System test environment: test project migrations, optional data reset (D = session + 7 days), Render test service with the test clock, Vercel preview |
-| [`bootstrap.yml`](.github/workflows/bootstrap.yml) | manual | Base configuration and test accounts on the test or production project (idempotent, never deletes) |
+| [`bootstrap.yml`](.github/workflows/bootstrap.yml) | manual | Base configuration and test accounts on production (idempotent, never deletes) |
+| [`purge-test-registrations.yml`](.github/workflows/purge-test-registrations.yml) | manual, before demos and test sessions | Removes `*@test.invalid` accounts and everything they own from production (dry run by default) |
 
 **Required checks** on `main`: `lint`, `backend-tests`, `frontend-build`, `e2e`.
 
@@ -185,9 +185,28 @@ python scripts/smoke_check.py --api-url http://localhost:8001 --test-clock absen
 ```bash
 gh workflow run deploy.yml -f dry_run=true                                  # read-only plan
 gh workflow run deploy.yml -f dry_run=false                                 # deploy main to production
-gh workflow run deploy-test-env.yml -f dry_run=false -f reset_data=true     # prepare a test session
-gh workflow run bootstrap.yml -f target=test -f dry_run=false               # base data + test accounts
+gh workflow run bootstrap.yml -f dry_run=false                              # base data + test accounts (once)
+gh workflow run purge-test-registrations.yml -f dry_run=true                # list test registrations
+gh workflow run purge-test-registrations.yml -f dry_run=false               # delete them before a demo
 ```
+
+### Environments: production only
+
+The team runs **one** hosted environment (production). This deviates from PA4 Table 2.5a, which planned a separate system test environment; record it in PA5 "Deviations from the design".
+
+- **Exact-time test cases** (TC-47, TC-54, TC-64 …) use the test clock, which exists only with `APP_ENV=test`. They run in CI (`e2e` starts the API with `APP_ENV=test`) and in local test sessions:
+
+  ```bash
+  npx supabase start
+  npx supabase status -o json | python scripts/local_env.py
+  (cd src/backend && uv run --env-file ../../.env python -m app.cli.seed reset       --sql ../../supabase/seed.sql --scenarios ../../supabase/scenarios --confirm-test-data)
+  (cd src/backend && uv run --env-file ../../.env python -m app.cli.seed accounts)
+  APP_ENV=test docker compose up --build        # PowerShell: $env:APP_ENV="test"; docker compose up --build
+  (cd src/frontend && npm run dev)
+  ```
+
+  `reset` refuses to run unless `DATABASE_URL` and `SUPABASE_URL` point at the local stack, so it can never wipe production.
+- **PR previews call the production API and the production Supabase project.** When you try registration or any write on a preview, use e-mail addresses ending in **`@test.invalid`** (e.g. `minh-f01-1@test.invalid`). Before each demo or test session, run `purge-test-registrations.yml` to delete those accounts and their bookings, posts and requests. The 8 test accounts (`@padminton.vn`) are never deleted.
 
 **Cold start.** The free Render services sleep after 15 minutes without traffic and need up to about 90 s to wake (NFR-09). Open `<API URL>/health` a few minutes before every test session and demo (PA4 TR6). The web page shows "Waking up the server…" meanwhile.
 
@@ -197,20 +216,20 @@ Values live only in the dashboards and in GitHub (Settings → Secrets and varia
 
 | Name | Kind | Set in | Used by |
 |---|---|---|---|
-| `VERCEL_TOKEN` | secret | repository | deploy, preview, deploy-test-env |
-| `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | variable | repository | deploy, preview, deploy-test-env |
-| `SUPABASE_ACCESS_TOKEN` | secret | repository | deploy, deploy-test-env |
-| `SUPABASE_PROJECT_REF` | variable | environments `production`, `test` | deploy, deploy-test-env |
-| `SUPABASE_DB_PASSWORD` | secret | environments `production`, `test` | deploy, deploy-test-env |
-| `SUPABASE_URL` | variable | environments `production`, `test` | deploy-test-env, bootstrap |
-| `SUPABASE_SERVICE_ROLE_KEY` | secret | environments `production`, `test` | deploy-test-env, bootstrap |
-| `DATABASE_URL` | secret | environments `production`, `test` | deploy-test-env, bootstrap |
-| `TEST_ADMIN_PASSWORD`, `TEST_PLAYER_PASSWORD` | secret | environments `production`, `test` | deploy-test-env, bootstrap |
-| `RENDER_DEPLOY_HOOK_URL` | secret | environments `production`, `test` | deploy, deploy-test-env |
-| `API_BASE_URL` | variable | environments `production`, `test` | deploy, deploy-test-env |
+| `VERCEL_TOKEN` | secret | repository | deploy, preview |
+| `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | variable | repository | deploy, preview |
+| `SUPABASE_ACCESS_TOKEN` | secret | repository | deploy |
+| `SUPABASE_PROJECT_REF` | variable | environment `production` | deploy |
+| `SUPABASE_DB_PASSWORD` | secret | environment `production` | deploy |
+| `SUPABASE_URL` | variable | environment `production` | bootstrap, purge |
+| `SUPABASE_SERVICE_ROLE_KEY` | secret | environment `production` | bootstrap, purge |
+| `DATABASE_URL` | secret | environment `production` | bootstrap, purge |
+| `TEST_ADMIN_PASSWORD`, `TEST_PLAYER_PASSWORD` | secret | environment `production` | bootstrap, purge |
+| `RENDER_DEPLOY_HOOK_URL` | secret | environment `production` | deploy |
+| `API_BASE_URL` | variable | environment `production` | deploy |
 | `WEB_BASE_URL` | variable | environment `production` | deploy |
 
-The API's runtime settings (`APP_ENV`, `SUPABASE_*`, `DATABASE_URL`, `CORS_ORIGINS`, `CORS_ORIGIN_REGEX`) are set on the Render services. The web client's `VITE_*` settings are set in the Vercel project (Production and Preview). CI needs no secret: it uses the local Supabase stack and random, masked test-account passwords.
+The API's runtime settings (`APP_ENV`, `SUPABASE_*`, `DATABASE_URL`, `CORS_ORIGINS`, `CORS_ORIGIN_REGEX`) are set on the Render service. The web client's `VITE_*` settings are set in the Vercel project (Production and Preview). CI needs no secret: it uses the local Supabase stack and random, masked test-account passwords.
 
 ## Workflow
 
