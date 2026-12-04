@@ -7,8 +7,10 @@ Layers: api (routes, auth) -> services (business rules, transactions) -> reposit
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.adapters.auth_admin import SupabaseIdentityProvider
 from app.adapters.token_adapter import TokenAdapter
-from app.api.routes import health, test_clock
+from app.api.errors import install_error_handlers
+from app.api.routes import accounts, health, test_clock
 from app.core.clock import Clock, SystemClock, TestClock
 from app.core.config import Settings, get_settings
 from app.repositories.database import create_db_engine
@@ -21,6 +23,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.engine = create_db_engine(settings)
     app.state.token_adapter = TokenAdapter(settings)
+    app.state.identity_provider = SupabaseIdentityProvider(settings)
 
     clock: Clock = TestClock() if settings.test_clock_enabled else SystemClock()
     app.state.clock = clock
@@ -34,7 +37,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             allow_headers=["Authorization", "Content-Type"],
         )
 
+    install_error_handlers(app)
+
     app.include_router(health.router)
+    app.include_router(accounts.router)
     if settings.test_clock_enabled:
         # Never registered in production (PA4 TR2).
         app.include_router(test_clock.router)
