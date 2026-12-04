@@ -23,6 +23,12 @@ async function register(page: Page, email: string, name = 'Lan Anh') {
   await page.getByRole('button', { name: 'Tạo tài khoản' }).click()
 }
 
+async function logIn(page: Page, email: string) {
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Mật khẩu').fill(CREDENTIAL)
+  await page.getByRole('button', { name: 'Đăng nhập' }).click()
+}
+
 test('a guest registers, logs in, updates the profile and logs out', async ({ page }) => {
   const email = uniqueEmail()
 
@@ -154,4 +160,43 @@ test('log-in and the account menu work with the keyboard only', async ({ page })
   await expect(profileLink).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Hồ sơ', level: 1 })).toBeVisible()
+})
+
+test('a return address that leads to another site is ignored', async ({ page }) => {
+  const email = uniqueEmail()
+  await register(page, email)
+  await expect(page).toHaveURL(/\/login$/)
+
+  // %09 is a tab. Browsers drop it, which turns "/<tab>/host" into "//host".
+  await page.goto('/login?next=%2F%09%2Fevil.example')
+  await logIn(page, email)
+
+  await expect(page.getByRole('button', { name: /Lan Anh/ })).toBeVisible()
+  await expect(page).toHaveURL('/')
+})
+
+test('an open tab follows a log-in with another account in a second tab', async ({ context }) => {
+  const first = uniqueEmail()
+  const second = uniqueEmail()
+  const tabA = await context.newPage()
+  await register(tabA, first, 'Lan Anh')
+  await expect(tabA).toHaveURL(/\/login$/)
+  await register(tabA, second, 'Minh Khoa')
+  await expect(tabA).toHaveURL(/\/login$/)
+
+  // Both tabs show the log-in form before anyone is signed in.
+  const tabB = await context.newPage()
+  await tabB.goto('/login')
+  await logIn(tabA, first)
+  await expect(tabA.getByRole('button', { name: /Lan Anh/ })).toBeVisible()
+  await tabA.goto('/profile')
+  await expect(tabA.getByLabel('Email')).toHaveValue(first)
+
+  // The second tab replaces the stored session; the first tab must not keep the old profile,
+  // because saving it would change the other account.
+  await logIn(tabB, second)
+  await expect(tabB.getByRole('button', { name: /Minh Khoa/ })).toBeVisible()
+
+  await expect(tabA.getByRole('button', { name: /Minh Khoa/ })).toBeVisible()
+  await expect(tabA.getByLabel('Email')).toHaveValue(second)
 })
