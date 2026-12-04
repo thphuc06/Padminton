@@ -4,8 +4,34 @@ React + TypeScript single-page application (PA3 Section 3). See the repository R
 
 ```bash
 npm ci
-npm run dev        # http://localhost:5173
+npm run dev        # http://localhost:5173 (API on :8000, Supabase local stack running)
 npm run lint
 npm run typecheck
 npm run build
+npm run e2e        # Playwright, see e2e/README.md
 ```
+
+## Code layout
+
+| Path | Content |
+|---|---|
+| `src/main.tsx`, `src/App.tsx` | Router and the screens of PA3 Section 6.1 (`src/routes.ts` holds the paths) |
+| `src/api/` | `client.ts` (fetch wrapper, `ApiError`), one module per API area (`accounts.ts`), `useApiHealth.ts` |
+| `src/auth/` | `AuthProvider` (Supabase session + profile from `GET /me`), `useAuth()`, `RequireAuth` |
+| `src/components/` | Layout (header, P-05 account menu, server status), form fields, icons |
+| `src/pages/` | One component per screen; `PlaceholderPage` for screens of features not merged yet |
+| `src/lib/` | Vietnamese messages, BR-13 skill scale, client-side validation, formatting |
+
+## Conventions
+
+- **UI text is Vietnamese** (team decision). The API returns stable error codes; map them to text in `src/lib/messages.ts`. JSON fields are snake_case, as in the API.
+- **Log in and log out** go through Supabase Auth (`useAuth().signIn / signOut`). Every business request goes to the API with `apiRequest(path, { token: await getToken() })`; the browser never reads tables (ADR-002, DG-03).
+- **Roles** come from `GET /me`, never from the token. Wrap a screen in `<RequireAuth role="player">` or `role="admin"`; the server checks every request again (FR-05).
+- **Accessibility (NFR-05)**: use `TextField` / `SelectField` (visible label, hint, error linked with `aria-describedby`), show states with text or an icon as well as colour, and keep every control usable with the keyboard. Pages must work from 360 px without horizontal scrolling (NFR-12).
+- **Skill levels** are always labelled self-reported (`SELF_REPORTED_NOTE`, NFR-16).
+- **Times** are shown in Asia/Ho_Chi_Minh (`src/lib/format.ts`); the server clock decides every deadline (NFR-07).
+- **Styles**: design tokens (colours, radius, shadow) are CSS variables at the top of `src/index.css`; the Be Vietnam Pro font is self-hosted through `@fontsource/be-vietnam-pro` (no third-party font request).
+
+## Replacing a placeholder screen
+
+Each feature replaces its `PlaceholderPage` route in `src/App.tsx` with its page component, keeping the path from `src/routes.ts`. Add its API calls to a new module in `src/api/` and its messages to `src/lib/messages.ts`.

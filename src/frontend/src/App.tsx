@@ -1,39 +1,137 @@
-import './App.css'
+import { Route, Routes } from 'react-router'
 
-import { useApiHealth } from './api/useApiHealth'
+import { RequireAuth } from './auth/RequireAuth'
+import { Layout } from './components/Layout'
+import { AuthPage } from './pages/AuthPage'
+import { NotFoundPage } from './pages/NotFoundPage'
+import { PlaceholderPage } from './pages/PlaceholderPage'
+import { ProfilePage } from './pages/ProfilePage'
+import { PATHS } from './routes'
 
-// Placeholder page of the project skeleton. Feature screens (PA3 Section 6) replace it.
+/**
+ * Screens of PA3 Section 6.1. F01 provides the frame, log-in, registration and profile; the
+ * other screens are placeholders that each feature replaces with its own page.
+ */
 function App() {
-  const health = useApiHealth()
-
   return (
-    <main className="page">
-      <h1>Padminton</h1>
-      <p>Book a badminton court and find players to join your game.</p>
+    <Routes>
+      <Route element={<Layout />}>
+        <Route
+          index
+          element={
+            <PlaceholderPage
+              title="Đặt sân cầu lông"
+              screen="G-01 Danh sách sân"
+              feature="F02"
+              description="Xem các sân, giờ mở cửa, bảng giá và giờ trống mà không cần tài khoản."
+            />
+          }
+        />
+        <Route
+          path={PATHS.matches}
+          element={
+            <PlaceholderPage
+              title="Kèo đang tuyển"
+              screen="M-01 Bảng kèo"
+              feature="F07"
+              description="Tìm kèo theo trình độ, ngày và giờ chơi; sắp xếp theo giờ hoặc trình độ."
+            />
+          }
+        />
+        <Route path={PATHS.login} element={<AuthPage mode="login" />} />
+        <Route path={PATHS.register} element={<AuthPage mode="register" />} />
 
-      <section className="status" role="status" aria-live="polite">
-        {health.state === 'waking' && (
-          <>
-            <span className="spinner" aria-hidden="true" />
-            <p>
-              Waking up the server… This can take up to 90 seconds after a quiet period (
-              {health.elapsedSeconds} s).
-            </p>
-          </>
-        )}
-        {health.state === 'up' && (
-          <p>
-            <strong>Server is online.</strong>
-            {health.commit && <> Version {health.commit.slice(0, 7)}.</>}
-          </p>
-        )}
-        {health.state === 'down' && (
-          <p>
-            <strong>Server is unavailable.</strong> {health.reason} Please reload the page.
-          </p>
-        )}
-      </section>
-    </main>
+        <Route
+          path={PATHS.profile}
+          element={
+            <RequireAuth role="player">
+              <ProfilePage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path={PATHS.myBookings}
+          element={
+            <RequireAuth role="player">
+              <PlaceholderPage
+                title="Lịch đặt của tôi"
+                screen="P-04 Lịch đặt của tôi"
+                feature="F03, F04"
+                description="Danh sách sân bạn đã đặt, trạng thái và hủy lịch trước hạn."
+              />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path={PATHS.myMatches}
+          element={
+            <RequireAuth role="player">
+              <PlaceholderPage
+                title="Kèo của tôi"
+                screen="M-05 Kèo của tôi"
+                feature="F06, F08"
+                description="Các yêu cầu tham gia bạn đã gửi và các kèo bạn làm chủ."
+              />
+            </RequireAuth>
+          }
+        />
+
+        <Route
+          path={PATHS.admin}
+          element={
+            <RequireAuth role="admin">
+              <PlaceholderPage
+                title="Quản lý sân"
+                screen="A-01 Quản lý sân"
+                feature="F05"
+                description="Thêm, sửa sân và chuyển trạng thái Hoạt động / Tạm ngưng."
+              />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path={PATHS.adminHours}
+          element={
+            <RequireAuth role="admin">
+              <PlaceholderPage
+                title="Giờ mở cửa"
+                screen="A-03 Giờ mở cửa"
+                feature="F05"
+                description="Đặt giờ mở và đóng cửa áp dụng cho mọi sân."
+              />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path={PATHS.adminPrices}
+          element={
+            <RequireAuth role="admin">
+              <PlaceholderPage
+                title="Bảng giá"
+                screen="A-04 Bảng giá"
+                feature="F05"
+                description="Giá cơ bản và giá giờ cao điểm theo khung giờ trong ngày."
+              />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path={PATHS.adminSchedule}
+          element={
+            <RequireAuth role="admin">
+              <PlaceholderPage
+                title="Lịch sân"
+                screen="A-05 Lịch sân"
+                feature="F05"
+                description="Lịch đặt toàn cơ sở theo ngày, nhập và hủy lịch đặt ngoài."
+              />
+            </RequireAuth>
+          }
+        />
+
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
   )
 }
 
