@@ -4,7 +4,10 @@ import type { Role } from './api/accounts'
 // stable; everything shown to the user is Vietnamese.
 export const PATHS = {
   home: '/', // G-01 Court list
+  court: '/courts/:courtId', // G-02 Court details (use courtUrl)
+  newBooking: '/bookings/new', // P-03 Confirm booking (F03), opened from G-02 (use bookingUrl)
   matches: '/matches', // M-01 Match board
+  newMatch: '/matches/new', // M-03 Create a match (F06), opened from G-02 (use newMatchUrl)
   login: '/login', // P-01 Log in
   register: '/register', // P-01 Sign up
   profile: '/profile', // P-02 Profile
@@ -16,7 +19,7 @@ export const PATHS = {
   adminSchedule: '/admin/schedule', // A-05 Schedule and external bookings
 } as const
 
-const PLAYER_ONLY = [PATHS.profile, PATHS.myBookings, PATHS.myMatches]
+const PLAYER_ONLY = [PATHS.profile, PATHS.myBookings, PATHS.myMatches, PATHS.newBooking, PATHS.newMatch]
 
 /** Where a user lands after log-in when no earlier page applies (UC-02 step 5). */
 export function homeFor(role: Role): string {
@@ -41,4 +44,60 @@ export function safeNext(next: string | null): string | null {
 /** The log-in URL that brings the user back to `path` afterwards. */
 export function loginUrl(path: string): string {
   return `${PATHS.login}?next=${encodeURIComponent(path)}`
+}
+
+/** The registration URL that, after log-in, brings the user back to `path`. */
+export function registerUrl(path: string): string {
+  return `${PATHS.register}?next=${encodeURIComponent(path)}`
+}
+
+/** G-02 of one court, optionally on a date (YYYY-MM-DD, venue time). */
+export function courtUrl(courtId: number, date?: string | null): string {
+  const path = `/courts/${courtId}`
+  return date ? `${path}?date=${date}` : path
+}
+
+/**
+ * The interval chosen on G-02 (one court, consecutive slots, [start, end) as ISO instants with
+ * +07:00, exactly as GET /schedule returned them). P-03 (F03) and M-03 (F06) read it with
+ * readInterval; the server checks it again (UC-14), so the URL is never trusted.
+ */
+export type SelectedInterval = { courtId: number; start: string; end: string }
+
+function intervalSearch(interval: SelectedInterval): string {
+  const params = new URLSearchParams({
+    court_id: String(interval.courtId),
+    start: interval.start,
+    end: interval.end,
+  })
+  return `?${params.toString()}`
+}
+
+/** UC-05 "Đặt sân ngay": P-03 for the selected interval. */
+export function bookingUrl(interval: SelectedInterval): string {
+  return `${PATHS.newBooking}${intervalSearch(interval)}`
+}
+
+/** UC-08 "Tạo kèo": M-03 for the selected interval. */
+export function newMatchUrl(interval: SelectedInterval): string {
+  return `${PATHS.newMatch}${intervalSearch(interval)}`
+}
+
+/** A court id written in a URL: digits only ("1e2", "0x10" or "1.0" are not ids), at least 1. */
+export function parseCourtId(value: string | null | undefined): number | null {
+  if (!value || !/^\d+$/.test(value)) return null
+  const id = Number(value)
+  return Number.isSafeInteger(id) && id >= 1 ? id : null
+}
+
+/** The interval handed over by bookingUrl / newMatchUrl, or null when the URL is incomplete. */
+export function readInterval(params: URLSearchParams): SelectedInterval | null {
+  const courtId = parseCourtId(params.get('court_id'))
+  const start = params.get('start')
+  const end = params.get('end')
+  if (courtId === null || !start || !end) return null
+  if (Number.isNaN(Date.parse(start)) || Number.isNaN(Date.parse(end)) || Date.parse(start) >= Date.parse(end)) {
+    return null
+  }
+  return { courtId, start, end }
 }

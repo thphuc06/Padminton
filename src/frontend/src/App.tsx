@@ -3,28 +3,48 @@ import { Route, Routes } from 'react-router'
 import { RequireAuth } from './auth/RequireAuth'
 import { Layout } from './components/Layout'
 import { AuthPage } from './pages/AuthPage'
+import { CourtDetailsPage } from './pages/CourtDetailsPage'
+import { CourtListPage } from './pages/CourtListPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { PATHS } from './routes'
 
 /**
- * Screens of PA3 Section 6.1. F01 provides the frame, log-in, registration and profile; the
- * other screens are placeholders that each feature replaces with its own page.
+ * Screens of PA3 Section 6.1. F01 provides the frame, log-in, registration and profile; F02 the
+ * court list and court details; the other screens are placeholders that each feature replaces
+ * with its own page.
  */
 function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
+        <Route index element={<CourtListPage />} />
+        <Route path={PATHS.court} element={<CourtDetailsPage />} />
         <Route
-          index
+          path={PATHS.newBooking}
           element={
-            <PlaceholderPage
-              title="Đặt sân cầu lông"
-              screen="G-01 Danh sách sân"
-              feature="F02"
-              description="Xem các sân, giờ mở cửa, bảng giá và giờ trống mà không cần tài khoản."
-            />
+            <RequireAuth role="player">
+              <PlaceholderPage
+                title="Xác nhận đặt sân"
+                screen="P-03 Xác nhận đặt sân"
+                feature="F03"
+                description="Nhập số người, xem giá do hệ thống tính và xác nhận trước khi hết thời gian giữ chỗ."
+              />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path={PATHS.newMatch}
+          element={
+            <RequireAuth role="player">
+              <PlaceholderPage
+                title="Tạo kèo"
+                screen="M-03 Tạo kèo"
+                feature="F06"
+                description="Tạo bài tuyển người và giữ sân tạm thời cho khung giờ đã chọn."
+              />
+            </RequireAuth>
           }
         />
         <Route
