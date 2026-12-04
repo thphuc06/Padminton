@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 
 import { ApiError } from '../api/client'
@@ -20,6 +20,7 @@ import {
   toggleSlot,
   type SlotRange,
 } from '../lib/slots'
+import { useAutoRefresh } from '../lib/useAutoRefresh'
 import { usePageTitle } from '../lib/usePageTitle'
 import {
   bookingUrl,
@@ -30,9 +31,6 @@ import {
   registerUrl,
   type SelectedInterval,
 } from '../routes'
-
-/** Holds and soft locks expire by server time: refresh the labels while the page is visible. */
-const AUTO_REFRESH_MS = 60_000
 
 /** G-02 Court details (UC-04; FR-07–FR-09). Parses the court id, then shows the court. */
 export function CourtDetailsPage() {
@@ -87,21 +85,9 @@ function CourtDetails({ courtId }: { courtId: number }) {
   const [heldSlot, setHeldSlot] = useState<Slot | null>(null)
   const [pending, setPending] = useState<PendingAction | null>(null)
 
-  useEffect(() => {
-    // FR-08: the labels follow server time. Refresh every minute while the tab is visible and
-    // whenever the user comes back to it; nothing else extends or changes a claim (FR-17).
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') reload()
-    }, AUTO_REFRESH_MS)
-    function onVisible() {
-      if (document.visibilityState === 'visible') reload()
-    }
-    document.addEventListener('visibilitychange', onVisible)
-    return () => {
-      window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', onVisible)
-    }
-  }, [reload])
+  // FR-08: the labels follow server time. Refresh every minute while the tab is visible and
+  // whenever the user comes back to it; nothing else extends or changes a claim (FR-17).
+  useAutoRefresh(reload)
 
   const day: CourtSchedule | null = schedule.data?.courts[0] ?? null
   // The schedule carries the freshest court status; the court request fills the header earlier.

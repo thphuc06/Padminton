@@ -5,6 +5,9 @@ import { Layout } from './components/Layout'
 import { AuthPage } from './pages/AuthPage'
 import { CourtDetailsPage } from './pages/CourtDetailsPage'
 import { CourtListPage } from './pages/CourtListPage'
+import { HostMatchPage } from './pages/HostMatchPage'
+import { MyMatchesPage } from './pages/MyMatchesPage'
+import { NewMatchPage } from './pages/NewMatchPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 import { ProfilePage } from './pages/ProfilePage'
@@ -12,8 +15,8 @@ import { PATHS } from './routes'
 
 /**
  * Screens of PA3 Section 6.1. F01 provides the frame, log-in, registration and profile; F02 the
- * court list and court details; the other screens are placeholders that each feature replaces
- * with its own page.
+ * court list and court details; F06 M-03, M-04 and M-05 (whose F08/F09 parts are still to come);
+ * the other screens are placeholders that each feature replaces with its own page.
  */
 function App() {
   return (
@@ -38,12 +41,7 @@ function App() {
           path={PATHS.newMatch}
           element={
             <RequireAuth role="player">
-              <PlaceholderPage
-                title="Tạo kèo"
-                screen="M-03 Tạo kèo"
-                feature="F06"
-                description="Tạo bài tuyển người và giữ sân tạm thời cho khung giờ đã chọn."
-              />
+              <NewMatchPage />
             </RequireAuth>
           }
         />
@@ -86,12 +84,15 @@ function App() {
           path={PATHS.myMatches}
           element={
             <RequireAuth role="player">
-              <PlaceholderPage
-                title="Kèo của tôi"
-                screen="M-05 Kèo của tôi"
-                feature="F06, F08"
-                description="Các yêu cầu tham gia bạn đã gửi và các kèo bạn làm chủ."
-              />
+              <MyMatchesPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path={PATHS.myMatch}
+          element={
+            <RequireAuth role="player">
+              <HostMatchPage />
             </RequireAuth>
           }
         />

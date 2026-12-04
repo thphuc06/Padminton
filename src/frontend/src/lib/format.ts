@@ -59,6 +59,11 @@ export function venueToday(): string {
   return VENUE_DATE.format(new Date())
 }
 
+/** The venue date (YYYY-MM-DD) of an ISO instant, whatever the browser's time zone is. */
+export function venueDateOf(iso: string): string {
+  return VENUE_DATE.format(new Date(iso))
+}
+
 /** The calendar date `days` after an ISO date (negative goes back). */
 export function addDays(isoDate: string, days: number): string {
   const [year, month, day] = isoDate.split('-').map(Number)
@@ -90,6 +95,11 @@ export function shortDateLabel(isoDate: string): string {
 export function longDateLabel(isoDate: string): string {
   const { year, month, day, weekday } = dateParts(isoDate)
   return `${WEEKDAY_LONG[weekday]}, ${day}/${month}/${year}`
+}
+
+/** "13:00, T6 04/12/2026" for an ISO instant (hold deadlines, F06). */
+export function dateTimeLabel(iso: string): string {
+  return `${timeOf(iso)}, ${dateLabel(venueDateOf(iso))}`
 }
 
 /** "LN" for "Lan Nguyễn": first letters of the first and last words. */

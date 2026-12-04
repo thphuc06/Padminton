@@ -1,4 +1,5 @@
 import type { Role } from './api/accounts'
+import { timeOf, venueDateOf } from './lib/format'
 
 // URL paths of the screens (PA3 Section 6.1). Paths stay in English so tests and links are
 // stable; everything shown to the user is Vietnamese.
@@ -13,6 +14,7 @@ export const PATHS = {
   profile: '/profile', // P-02 Profile
   myBookings: '/my-bookings', // P-04 My bookings
   myMatches: '/my-matches', // M-05 My matches
+  myMatch: '/my-matches/:postId', // M-04 Host – manage match (use myMatchUrl)
   admin: '/admin', // A-01 Court management (admin home)
   adminHours: '/admin/hours', // A-03 Operating hours
   adminPrices: '/admin/prices', // A-04 Price rules
@@ -85,11 +87,39 @@ export function newMatchUrl(interval: SelectedInterval): string {
   return `${PATHS.newMatch}${intervalSearch(interval)}`
 }
 
-/** A court id written in a URL: digits only ("1e2", "0x10" or "1.0" are not ids), at least 1. */
-export function parseCourtId(value: string | null | undefined): number | null {
+/** An id written in a URL: digits only ("1e2", "0x10" or "1.0" are not ids), at least 1. */
+function parseId(value: string | null | undefined): number | null {
   if (!value || !/^\d+$/.test(value)) return null
   const id = Number(value)
   return Number.isSafeInteger(id) && id >= 1 ? id : null
+}
+
+/** A court id written in a URL (G-02, P-03, M-03). */
+export function parseCourtId(value: string | null | undefined): number | null {
+  return parseId(value)
+}
+
+/** A recruitment post id written in a URL (M-04). */
+export function parsePostId(value: string | null | undefined): number | null {
+  return parseId(value)
+}
+
+/** M-04 of one post: the host manages it (F06 edit; F08 requests and F09 confirmation later). */
+export function myMatchUrl(postId: number): string {
+  return `${PATHS.myMatches}/${postId}`
+}
+
+/**
+ * G-02 with this interval selected again (?date=&from=&to=, times in the venue time zone), so a
+ * player who must choose another interval starts from the same court and day.
+ */
+export function courtSelectionUrl(interval: SelectedInterval): string {
+  const params = new URLSearchParams({
+    date: venueDateOf(interval.start),
+    from: timeOf(interval.start),
+    to: timeOf(interval.end),
+  })
+  return `${courtUrl(interval.courtId)}?${params.toString()}`
 }
 
 /** The interval handed over by bookingUrl / newMatchUrl, or null when the URL is incomplete. */
