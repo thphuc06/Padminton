@@ -4,9 +4,10 @@
                "fields": [{"field": "email", "code": "email_taken", "message": "..."}]}}
 
 `code` values are stable: the web client maps them to Vietnamese text. Status codes:
-401 unauthorized, 403 forbidden, 404 not_found, 409 conflict, 422 invalid_input (both business
-validation and malformed requests), 500 save_failed (NFR-08, NFR-11). Any unexpected exception
-is logged and answered with 500 internal_error, without internal details.
+401 unauthorized, 403 forbidden, 404 not_found, 409 conflict (and its specific codes such as
+interval_taken), 413 image_too_large, 415 unsupported_image_type (NFR-03), 422 invalid_input
+(both business validation and malformed requests), 500 save_failed (NFR-08, NFR-11). Any
+unexpected exception is logged and answered with 500 internal_error, without internal details.
 """
 
 import logging
@@ -23,10 +24,12 @@ from app.domain.errors import (
     DomainError,
     FieldError,
     Forbidden,
+    ImageTooLarge,
     InvalidInput,
     NotFound,
     SaveFailed,
     Unauthorized,
+    UnsupportedImageType,
 )
 
 logger = logging.getLogger(__name__)
@@ -36,6 +39,8 @@ _DOMAIN_STATUS: tuple[tuple[type[DomainError], int], ...] = (
     (Forbidden, status.HTTP_403_FORBIDDEN),
     (NotFound, status.HTTP_404_NOT_FOUND),
     (Conflict, status.HTTP_409_CONFLICT),
+    (ImageTooLarge, status.HTTP_413_CONTENT_TOO_LARGE),
+    (UnsupportedImageType, status.HTTP_415_UNSUPPORTED_MEDIA_TYPE),
     (InvalidInput, status.HTTP_422_UNPROCESSABLE_CONTENT),
     (SaveFailed, status.HTTP_500_INTERNAL_SERVER_ERROR),
 )
