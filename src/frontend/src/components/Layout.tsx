@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet } from 'react-router'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
 
 import { useApiHealth } from '../api/useApiHealth'
 import { useAuth } from '../auth/context'
@@ -6,12 +6,13 @@ import { PATHS } from '../routes'
 import { AccountMenu } from './AccountMenu'
 import { CourtIcon } from './Icons'
 
-type NavItem = { to: string; label: string; end?: boolean }
+/** `within`: deeper pages that belong to this item (e.g. G-02 and P-03 under "Sân"). */
+type NavItem = { to: string; label: string; end?: boolean; within?: string[] }
 
 const WAKING_BANNER_DELAY_S = 2
 
 const PUBLIC_NAV: NavItem[] = [
-  { to: PATHS.home, label: 'Sân', end: true },
+  { to: PATHS.home, label: 'Sân', end: true, within: ['/courts/', '/bookings/'] },
   { to: PATHS.matches, label: 'Kèo' },
 ]
 
@@ -31,6 +32,7 @@ const ADMIN_NAV: NavItem[] = [
 /** Shared frame of every screen: header (navigation, account), content, server status. */
 export function Layout() {
   const { status, profile } = useAuth()
+  const { pathname } = useLocation()
   const health = useApiHealth()
   const nav = profile?.role === 'admin' ? ADMIN_NAV : profile ? PLAYER_NAV : PUBLIC_NAV
 
@@ -66,9 +68,16 @@ export function Layout() {
             <ul>
               {nav.map((item) => (
                 <li key={item.to}>
-                  <NavLink to={item.to} end={item.end} className="main-nav__link">
-                    {item.label}
-                  </NavLink>
+                  {item.within?.some((prefix) => pathname.startsWith(prefix)) ? (
+                    // A page inside this section: marked as the current location, not the page.
+                    <Link to={item.to} className="main-nav__link" aria-current="location">
+                      {item.label}
+                    </Link>
+                  ) : (
+                    <NavLink to={item.to} end={item.end} className="main-nav__link">
+                      {item.label}
+                    </NavLink>
+                  )}
                 </li>
               ))}
             </ul>

@@ -16,11 +16,24 @@ npm run e2e        # Playwright, see e2e/README.md
 | Path | Content |
 |---|---|
 | `src/main.tsx`, `src/App.tsx` | Router and the screens of PA3 Section 6.1 (`src/routes.ts` holds the paths) |
-| `src/api/` | `client.ts` (fetch wrapper, `ApiError`), one module per API area (`accounts.ts`), `useApiHealth.ts` |
+| `src/api/` | `client.ts` (fetch wrapper, `ApiError`), one module per API area (`accounts.ts`, `courts.ts`), `useApiData.ts` (load / reload / abort), `useApiHealth.ts` |
 | `src/auth/` | `AuthProvider` (Supabase session + profile from `GET /me`), `useAuth()`, `RequireAuth` |
-| `src/components/` | Layout (header, P-05 account menu, server status), form fields, icons |
+| `src/components/` | Layout (header, P-05 account menu, server status), form fields, icons, `Dialog` (native `<dialog>`), `DateField`, `SlotGrid`, price and opening-hours cards |
 | `src/pages/` | One component per screen; `PlaceholderPage` for screens of features not merged yet |
-| `src/lib/` | Vietnamese messages, BR-13 skill scale, client-side validation, formatting |
+| `src/lib/` | Vietnamese messages, BR-13 skill scale, client-side validation, formatting (VND, venue dates and times), price list (`venue.ts`), slot labels and selection (`slots.ts`) |
+
+## Screens of F02 (UC-04)
+
+| Path | Screen | Notes |
+|---|---|---|
+| `/?date=&part=&free=1` | G-01 Court list | Address, opening hours, price list, free slots per court for the chosen day and part of the day |
+| `/courts/:courtId?date=&from=&to=` | G-02 Court details | One FR-09 label per slot; a Held slot opens a modal that explains why it cannot be booked (UC-04 A2); a guest who books gets the G-03 sign-in modal and comes back to the same slots after log-in |
+
+Filters and the chosen slots live in the URL, so a reload, a shared link and the trip through log-in keep them. The schedule is reloaded every minute while the tab is visible, because holds and soft locks expire by server time (FR-08).
+
+### Hand-over from G-02 to P-03 (F03) and M-03 (F06)
+
+A player who chose consecutive Available slots continues with `bookingUrl(interval)` (“Đặt sân ngay”, P-03 at `/bookings/new`) or `newMatchUrl(interval)` (“Tạo kèo”, M-03 at `/matches/new`), both in `src/routes.ts`. The query is `?court_id=<id>&start=<ISO>&end=<ISO>`, with the instants exactly as `GET /schedule` returned them (`+07:00`). The target page reads it with `readInterval(searchParams)` and sends it to its API, which validates the interval again (UC-14); the URL is never trusted. Both routes are placeholders until F03 and F06 replace them.
 
 ## Conventions
 

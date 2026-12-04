@@ -40,6 +40,14 @@ export function fieldMessages(fields: readonly FieldIssue[]): Record<string, str
   return Object.fromEntries(fields.map((f) => [f.field, fieldMessage(f.field, f.code)]))
 }
 
+/** A Vietnamese sentence for a failed read (UC-04 E1: report the error and allow a retry). */
+export function loadErrorMessage(error: unknown, what: string): string {
+  if (error instanceof ApiError && error.code === 'network_error') {
+    return `Không kết nối được máy chủ nên chưa tải được ${what}. Vui lòng kiểm tra mạng và thử lại.`
+  }
+  return `Không tải được ${what}. Vui lòng thử lại.`
+}
+
 /** A Vietnamese sentence for an error that is not tied to one field. */
 export function generalMessage(error: unknown): string {
   if (!(error instanceof ApiError)) return 'Đã có lỗi xảy ra. Vui lòng thử lại.'
