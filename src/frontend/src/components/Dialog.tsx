@@ -12,15 +12,21 @@ export function Dialog({
   open,
   onClose,
   title,
+  wide = false,
   children,
 }: {
   open: boolean
   onClose: () => void
   title: string
+  /** A wider panel for a form (M-04 Edit match). */
+  wide?: boolean
   children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
+  // Where the last press started: a drag that starts in a field and ends on the backdrop (e.g.
+  // selecting text in the Edit match form) fires its click on the dialog, and must not close it.
+  const pressedBackdrop = useRef(false)
 
   useEffect(() => {
     const dialog = ref.current
@@ -35,12 +41,17 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className="dialog"
+      className={wide ? 'dialog dialog--wide' : 'dialog'}
       aria-labelledby={titleId}
       onClose={onClose}
+      onPointerDown={(event) => {
+        pressedBackdrop.current = event.target === event.currentTarget
+      }}
       onClick={(event) => {
-        // A click on the backdrop (outside the panel) closes the dialog.
-        if (event.target === event.currentTarget) onClose()
+        // A click on the backdrop (outside the panel) closes the dialog, if it started there.
+        const fromBackdrop = pressedBackdrop.current
+        pressedBackdrop.current = false
+        if (event.target === event.currentTarget && fromBackdrop) onClose()
       }}
     >
       {open && (
