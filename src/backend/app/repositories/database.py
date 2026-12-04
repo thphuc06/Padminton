@@ -25,6 +25,7 @@ def get_connection(request: Request) -> Iterator[Connection]:
     """FastAPI dependency: one connection and one transaction per request.
 
     The transaction commits when the request handler returns and rolls back on an exception.
+    "Before the response is sent" depends on the scope set by DbConnection (app/api/deps.py).
     """
     engine: Engine | None = request.app.state.engine
     if engine is None:

@@ -36,7 +36,9 @@ export function canOpen(path: string, role: Role): boolean {
 
 /** Accept only same-site paths as a return target (no open redirect to another site). */
 export function safeNext(next: string | null): string | null {
-  if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return null
+  if (!next || !next.startsWith('/') || next.startsWith('//')) return null
+  // Browsers drop tabs and newlines and read "\" as "/", so such a path can lead to another site.
+  if (/[\\\p{Cc}]/u.test(next)) return null
   if (next === PATHS.login || next === PATHS.register) return null
   return next
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AuthError } from '@supabase/supabase-js'
 
 import { fetchOwnProfile, type Profile } from '../api/accounts'
@@ -23,6 +23,12 @@ function failureOf(error: AuthError) {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(supabase ? { status: 'loading', profile: null } : SIGNED_OUT)
   const [attempt, setAttempt] = useState(0)
+
+  // The account whose profile is on screen, for the session listener below.
+  const accountId = useRef<string | null>(null)
+  useEffect(() => {
+    accountId.current = state.profile?.id ?? null
+  }, [state.profile])
 
   useEffect(() => {
     if (!supabase) return
@@ -54,9 +60,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     void restore()
-    const { data: listener } = client.auth.onAuthStateChange((event) => {
-      // Covers a session that ends in another tab or cannot be refreshed any more.
-      if (event === 'SIGNED_OUT' && active) setState(SIGNED_OUT)
+    const { data: listener } = client.auth.onAuthStateChange((event, session) => {
+      if (!active) return
+      if (event === 'SIGNED_OUT') {
+        // The session ended in another tab or cannot be refreshed any more.
+        setState(SIGNED_OUT)
+      } else if (session && accountId.current && session.user.id !== accountId.current) {
+        // Another tab logged in with another account: load its profile and role (FR-03).
+        // The loading state also unmounts forms that still hold the previous account's values.
+        setState({ status: 'loading', profile: null })
+        setAttempt((n) => n + 1)
+      }
     })
     return () => {
       active = false
