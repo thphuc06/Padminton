@@ -1,43 +1,102 @@
-"""Shared FastAPI dependencies of the API layer (Accounts & Access Control, PA3 Section 3.4)."""
+"""Shared FastAPI dependencies of the API layer (Accounts & Access Control, PA3 Section 3.4).
+
+Use them in every feature router:
+
+    def handler(actor: CurrentActor): ...   # any logged-in user; 401 without a valid token
+    def handler(actor: AdminActor): ...     # administrators only; 403 for players (NFR-11)
+
+Ownership (e.g. "only the host of this post") is checked in the service with AccessPolicy.
+"""
 
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import Connection
 
 from app.adapters.token_adapter import InvalidTokenError, TokenAdapter
+from app.core.clock import Clock, get_clock
+from app.domain.access_policy import AccessPolicy
+from app.domain.actor import Actor
+from app.domain.enums import Role
+from app.domain.errors import Unauthorized
+from app.repositories.accounts import SqlAccountRepository
+from app.repositories.database import get_connection
+from app.services.auth_service import AuthService
+from app.services.ports import IdentityProvider
+from app.services.profile_service import ProfileService
 
 _bearer = HTTPBearer(auto_error=False)
+_ACCESS_POLICY = AccessPolicy()
+
+DbConnection = Annotated[Connection, Depends(get_connection)]
 
 
 def get_token_adapter(request: Request) -> TokenAdapter:
     return request.app.state.token_adapter
 
 
+def get_identity_provider(request: Request) -> IdentityProvider:
+    return request.app.state.identity_provider
+
+
+def get_access_policy() -> AccessPolicy:
+    return _ACCESS_POLICY
+
+
+def get_account_repository(connection: DbConnection) -> SqlAccountRepository:
+    return SqlAccountRepository(connection)
+
+
+def get_auth_service(
+    identity: Annotated[IdentityProvider, Depends(get_identity_provider)],
+    accounts: Annotated[SqlAccountRepository, Depends(get_account_repository)],
+) -> AuthService:
+    return AuthService(identity, accounts)
+
+
+def get_profile_service(
+    accounts: Annotated[SqlAccountRepository, Depends(get_account_repository)],
+    access: Annotated[AccessPolicy, Depends(get_access_policy)],
+    clock: Annotated[Clock, Depends(get_clock)],
+) -> ProfileService:
+    return ProfileService(accounts, access, clock)
+
+
 def get_current_account_id(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     adapter: Annotated[TokenAdapter, Depends(get_token_adapter)],
 ) -> UUID:
-    """Return the verified account id, or HTTP 401 (NFR-11).
-
-    TODO(F01): load the Actor (account id + role from user_profiles, never from the token)
-    and add role/ownership checks in AccessPolicy; those return HTTP 403.
-    """
+    """Return the account id of a valid Supabase JWT, or HTTP 401 (NFR-11)."""
     if credentials is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Not authenticated",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        raise Unauthorized("Not authenticated")
     try:
         return adapter.verify(credentials.credentials)
     except InvalidTokenError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired token",
-            headers={"WWW-Authenticate": "Bearer"},
-        ) from None
+        raise Unauthorized("Invalid or expired token") from None
 
 
 CurrentAccountId = Annotated[UUID, Depends(get_current_account_id)]
+
+
+def get_current_actor(
+    # Declared first: the token is checked (401) before a database connection is opened.
+    account_id: CurrentAccountId,
+    auth: Annotated[AuthService, Depends(get_auth_service)],
+) -> Actor:
+    """The Actor of the request, with the role read from user_profiles (ADR-002, FR-03)."""
+    return auth.load_actor(account_id)
+
+
+CurrentActor = Annotated[Actor, Depends(get_current_actor)]
+
+
+def require_admin(
+    actor: CurrentActor, access: Annotated[AccessPolicy, Depends(get_access_policy)]
+) -> Actor:
+    access.require_role(actor, Role.ADMIN)
+    return actor
+
+
+AdminActor = Annotated[Actor, Depends(require_admin)]
