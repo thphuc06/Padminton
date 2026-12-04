@@ -9,6 +9,7 @@ Two signing modes are supported:
 - asymmetric keys (RS256/ES256) published at <SUPABASE_URL>/auth/v1/.well-known/jwks.json.
 """
 
+from datetime import timedelta
 from uuid import UUID
 
 import jwt
@@ -17,6 +18,9 @@ from app.core.config import Settings
 
 AUDIENCE = "authenticated"
 ASYMMETRIC_ALGORITHMS = ["RS256", "ES256"]
+# Tolerated clock difference between Supabase Auth and this server when checking iat/exp.
+# A machine a few seconds behind would otherwise reject a token issued "in the future".
+CLOCK_SKEW = timedelta(seconds=10)
 
 
 class InvalidTokenError(Exception):
@@ -55,6 +59,7 @@ class TokenAdapter:
                 key=key,
                 algorithms=algorithms,
                 audience=AUDIENCE,
+                leeway=CLOCK_SKEW,
                 options={"require": ["exp", "sub"]},
             )
             return UUID(claims["sub"])

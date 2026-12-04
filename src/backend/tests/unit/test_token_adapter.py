@@ -39,15 +39,31 @@ def test_role_inside_the_token_is_ignored(adapter: TokenAdapter) -> None:
 @pytest.mark.parametrize(
     "token",
     [
-        _token(exp=datetime.now(UTC) - timedelta(seconds=1)),
+        _token(exp=datetime.now(UTC) - timedelta(seconds=60)),
         _token(secret="forged-secret-forged-secret-forged-secret"),
         _token(aud="anon"),
         _token(sub="not-a-uuid"),
+        _token(iat=datetime.now(UTC) + timedelta(seconds=60)),
         "not-a-jwt",
         jwt.encode({"sub": str(uuid4()), "aud": "authenticated"}, key=None, algorithm="none"),
     ],
-    ids=["expired", "forged", "wrong-audience", "bad-sub", "garbage", "alg-none"],
+    ids=[
+        "expired",
+        "forged",
+        "wrong-audience",
+        "bad-sub",
+        "issued-in-future",
+        "garbage",
+        "alg-none",
+    ],
 )
 def test_invalid_tokens_are_rejected(adapter: TokenAdapter, token: str) -> None:
     with pytest.raises(InvalidTokenError):
         adapter.verify(token)
+
+
+def test_small_clock_skew_is_tolerated(adapter: TokenAdapter) -> None:
+    # A server a few seconds behind Supabase Auth sees iat slightly in the future.
+    account_id = uuid4()
+    token = _token(sub=str(account_id), iat=datetime.now(UTC) + timedelta(seconds=5))
+    assert adapter.verify(token) == account_id
