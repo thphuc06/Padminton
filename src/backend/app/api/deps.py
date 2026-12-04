@@ -34,7 +34,10 @@ from app.services.schedule_service import ScheduleService
 _bearer = HTTPBearer(auto_error=False)
 _ACCESS_POLICY = AccessPolicy()
 
-DbConnection = Annotated[Connection, Depends(get_connection)]
+# scope="function": the transaction commits before the response is sent, so a failed commit is
+# answered with 500 and the client's next request sees the change. FastAPI's default for
+# dependencies with yield commits after sending. Always take the connection through this alias.
+DbConnection = Annotated[Connection, Depends(get_connection, scope="function")]
 
 
 def get_token_adapter(request: Request) -> TokenAdapter:
