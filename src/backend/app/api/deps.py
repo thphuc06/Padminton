@@ -21,11 +21,15 @@ from app.domain.access_policy import AccessPolicy
 from app.domain.actor import Actor
 from app.domain.enums import Role
 from app.domain.errors import Unauthorized
+from app.domain.policy_parameters import PolicyParameters, get_policy_parameters
 from app.repositories.accounts import SqlAccountRepository
+from app.repositories.claims import SqlClaimRepository
 from app.repositories.database import get_connection
+from app.repositories.venue import SqlCourtRepository, SqlVenueRepository
 from app.services.auth_service import AuthService
 from app.services.ports import IdentityProvider
 from app.services.profile_service import ProfileService
+from app.services.schedule_service import ScheduleService
 
 _bearer = HTTPBearer(auto_error=False)
 _ACCESS_POLICY = AccessPolicy()
@@ -62,6 +66,20 @@ def get_profile_service(
     clock: Annotated[Clock, Depends(get_clock)],
 ) -> ProfileService:
     return ProfileService(accounts, access, clock)
+
+
+def get_schedule_service(
+    connection: DbConnection,
+    clock: Annotated[Clock, Depends(get_clock)],
+    parameters: Annotated[PolicyParameters, Depends(get_policy_parameters)],
+) -> ScheduleService:
+    return ScheduleService(
+        SqlVenueRepository(connection),
+        SqlCourtRepository(connection),
+        SqlClaimRepository(connection),
+        clock,
+        parameters,
+    )
 
 
 def get_current_account_id(

@@ -1,11 +1,14 @@
 """In-memory fakes of the service ports (docs/test/test-conventions.md, "Unit tests")."""
 
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import datetime
 from uuid import UUID, uuid4
 
 from app.domain.account import AccountProfile, Registration
 from app.domain.enums import Role, SkillLevel
+from app.domain.schedule import CourtOccupancy
+from app.domain.venue import Court, VenueConfig
 from app.services.ports import EmailAlreadyRegistered
 
 
@@ -88,3 +91,40 @@ def player(created_at: datetime, *, role: Role = Role.PLAYER) -> AccountProfile:
         skill_level=SkillLevel.AVERAGE if role is Role.PLAYER else None,
         created_at=created_at,
     )
+
+
+class FakeVenues:
+    def __init__(self, venue: VenueConfig | None) -> None:
+        self.venue = venue
+
+    def get_venue(self) -> VenueConfig | None:
+        return self.venue
+
+
+class FakeCourts:
+    def __init__(self, courts: list[Court]) -> None:
+        self.courts = courts
+
+    def list_courts(self) -> list[Court]:
+        return list(self.courts)
+
+    def get_court(self, court_id: int) -> Court | None:
+        return next((c for c in self.courts if c.id == court_id), None)
+
+
+class FakeClaims:
+    """ClaimRepository over a list; records every query window for assertions."""
+
+    def __init__(self, occupancies: list[CourtOccupancy] | None = None) -> None:
+        self.occupancies = occupancies or []
+        self.queries: list[tuple[list[int], datetime, datetime]] = []
+
+    def list_occupancies(
+        self, court_ids: Sequence[int], start: datetime, end: datetime
+    ) -> list[CourtOccupancy]:
+        self.queries.append((list(court_ids), start, end))
+        return [
+            o
+            for o in self.occupancies
+            if o.court_id in court_ids and o.start < end and start < o.end
+        ]

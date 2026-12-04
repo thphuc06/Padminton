@@ -14,6 +14,30 @@ class Role(StrEnum):
     ADMIN = "admin"
 
 
+class CourtStatus(StrEnum):
+    """courts.status (FR-22, FR-25): a suspended court accepts no new occupancy right."""
+
+    ACTIVE = "active"
+    SUSPENDED = "suspended"
+
+
+class ClaimKind(StrEnum):
+    """court_claims.kind (BR-04): the three kinds of occupancy right."""
+
+    BOOKING = "booking"
+    TEMPORARY_HOLD = "temporary_hold"  # recruitment-post hold (F06)
+    SOFT_LOCK = "soft_lock"  # direct or external booking in progress (F03, F05)
+
+
+class ClaimStatus(StrEnum):
+    """court_claims.status (PA3 Section 5.2.5). Only an active claim can block an interval."""
+
+    ACTIVE = "active"
+    EXPIRED = "expired"
+    RELEASED = "released"
+    CANCELED = "canceled"
+
+
 class SkillLevel(IntEnum):
     """Self-reported skill scale of BR-13, lowest to highest (user_profiles.skill_level)."""
 

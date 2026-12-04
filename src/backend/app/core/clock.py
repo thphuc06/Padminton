@@ -8,11 +8,10 @@ use FrozenClock through FastAPI dependency overrides. The system test environmen
 
 from datetime import UTC, datetime, timedelta
 from typing import Protocol
-from zoneinfo import ZoneInfo
 
 from fastapi import Request
 
-BUSINESS_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
+from app.domain.timezone import BUSINESS_TZ as BUSINESS_TZ  # re-exported
 
 
 def require_aware(value: datetime) -> datetime:
