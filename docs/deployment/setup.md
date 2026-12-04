@@ -56,6 +56,7 @@ The schema is applied by `deploy.yml` (`supabase db push`). The base configurati
    | `SUPABASE_SERVICE_ROLE_KEY` | secret / service_role key |
    | `DATABASE_URL` | session-pooler URI from step 1.4 (`postgresql+psycopg://…`) |
    | `CORS_ORIGINS` | the production web URL, e.g. `https://padminton.vercel.app` |
+   | `CORS_ORIGIN_REGEX` | `https://padminton-[a-z0-9-]+\.vercel\.app` (Vercel previews of pull requests) |
 
    Leave `SUPABASE_JWT_SECRET` unset; hosted projects are verified through JWKS.
 5. Create the service. Its first build deploys the current `main`. Then go to **Settings → Deploy Hook** and copy the URL. It becomes the GitHub secret `RENDER_DEPLOY_HOOK_URL`.
@@ -70,9 +71,11 @@ The schema is applied by `deploy.yml` (`supabase db push`). The base configurati
 
    | Key | Production | Preview |
    |---|---|---|
-   | `VITE_API_BASE_URL` | production API URL | test API URL (`https://padminton-api-test.onrender.com`) |
-   | `VITE_SUPABASE_URL` | production project URL | test project URL |
-   | `VITE_SUPABASE_ANON_KEY` | production anon key | test anon key |
+   | `VITE_API_BASE_URL` | production API URL | same as Production |
+   | `VITE_SUPABASE_URL` | production project URL | same as Production |
+   | `VITE_SUPABASE_ANON_KEY` | production publishable / anon key | same as Production |
+
+   Choose the type **Config**, not Sensitive. Sensitive values cannot be pulled by `vercel pull`, so the GitHub Actions build would get `[SENSITIVE]` instead of the value. These values are public by design (the anon key only works with RLS, which blocks every table).
 
 3. Git auto-deployments are already disabled by `"git": { "deploymentEnabled": false }` in `src/frontend/vercel.json`, so only GitHub Actions deploys. The import itself may create one first deployment; that is fine.
 4. Get the IDs. Run this once locally; it creates `src/frontend/.vercel/project.json`, which is git-ignored:
@@ -91,7 +94,7 @@ The schema is applied by `deploy.yml` (`supabase db push`). The base configurati
 
 **Settings → Secrets and variables → Actions**, and **Settings → Environments**.
 
-### Repository level (shared by deploy, preview and test environment)
+### Repository level (shared by deploy and preview)
 
 | Name | Kind | Value |
 |---|---|---|
@@ -116,10 +119,6 @@ Create the environment **production**. Optionally restrict deployment branches t
 | `API_BASE_URL` | variable | e.g. `https://padminton-api.onrender.com` |
 | `WEB_BASE_URL` | variable | e.g. `https://padminton.vercel.app` |
 
-### Environment `test`
-
-Create the environment **test** with the **same names**, filled with the values of the test project and the test service (section 6). It needs everything above except `WEB_BASE_URL`.
-
 ### Branch protection
 
 After the CI pull request is merged, go to **Settings → Branches → `main` → Edit**, enable **Require status checks to pass**, and add `lint`, `backend-tests`, `frontend-build` and `e2e`.
@@ -129,30 +128,15 @@ After the CI pull request is merged, go to **Settings → Branches → `main` �
 ```bash
 gh workflow run deploy.yml -f dry_run=true    # read-only plan: pending migrations, current API, Vercel build
 gh workflow run deploy.yml -f dry_run=false   # real deployment of main
-gh workflow run bootstrap.yml -f target=production -f dry_run=false   # once: venue, prices, courts, test accounts
+gh workflow run bootstrap.yml -f dry_run=false   # once: venue, prices, courts, test accounts
 ```
 
 After that, every merge into `main` deploys automatically once CI succeeds. The job summary shows the commit, URLs and smoke-check result.
 
-## 6. System test environment (PA4 Table 2.5a)
+## 6. One environment only
 
-1. **Supabase**: create a second project `padminton-test` exactly as in section 1. The free plan allows two active projects (TR7). Apply the same Auth settings, especially sign-up OFF.
-2. **Render**: create a second web service `padminton-api-test` exactly as in section 2, with these differences:
-   - `APP_ENV=test`, which enables the test clock;
-   - the Supabase values of the test project;
-   - `CORS_ORIGINS` empty and `CORS_ORIGIN_REGEX=https://padminton-[a-z0-9-]+\.vercel\.app`, so the Vercel previews can call it. Adapt the prefix to your Vercel project name.
+The team runs production only (no hosted test project). Exact-time test cases run in CI and in local sessions with `APP_ENV=test` (see the README, "Environments: production only").
 
-   Copy its deploy hook.
-3. **Vercel**: the *Preview* environment variables (section 3.2) point at this test API and the test project.
-4. **GitHub**: fill the environment `test` (section 4).
-5. First run, then before each test session:
-
-   ```bash
-   gh workflow run deploy-test-env.yml -f dry_run=false -f reset_data=false
-   gh workflow run bootstrap.yml -f target=test -f dry_run=false
-   gh workflow run deploy-test-env.yml -f dry_run=false -f reset_data=true -f session_date=2026-12-04
-   ```
-
-   The summary shows the test API URL, the preview URL and test date **D** (session + 7 days). Book a time slot on the task board first, because only one tester uses the environment at a time (TR4).
+Vercel previews call the production API. In production, `CORS_ORIGIN_REGEX=https://padminton-[a-z0-9-]+\.vercel\.app` lets them through. Register only with `*@test.invalid` addresses when testing a preview, and run `purge-test-registrations.yml` before demos.
 
 Cold start: the free Render service sleeps after 15 minutes idle and needs up to about 90 s to wake. Call `/health` a few minutes before tests and demos (PA4 TR6).

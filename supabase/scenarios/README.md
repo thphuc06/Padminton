@@ -1,6 +1,6 @@
-# Scenario data for the system test environment
+# Scenario data for local test sessions
 
-`python -m app.cli.seed reset` loads every `*.sql` file in this folder, in name order, after the base configuration (PA4 Table 2.5d, "Scenario data"). Use it for data that system and acceptance test cases need *before* a session starts, exactly as stated in each test case's pre-conditions.
+`python -m app.cli.seed reset` loads every `*.sql` file in this folder, in name order, after the base configuration (PA4 Table 2.5d, "Scenario data"). It only runs against the local Supabase stack. Use it for data that system and acceptance test cases need *before* a session starts, exactly as stated in each test case's pre-conditions.
 
 - Name files after the test cases, e.g. `tc-48_cancellation_roles.sql`.
 - Write dates with the placeholders `{{D}}`, `{{D+1}}`, `{{D+2}}`, `{{D+3}}`; the reset replaces them with ISO dates. D is the session date + 7 days (TR4).
