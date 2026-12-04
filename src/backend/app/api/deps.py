@@ -25,8 +25,10 @@ from app.domain.policy_parameters import PolicyParameters, get_policy_parameters
 from app.repositories.accounts import SqlAccountRepository
 from app.repositories.claims import SqlClaimRepository
 from app.repositories.database import get_connection
+from app.repositories.unit_of_work import UnitOfWork
 from app.repositories.venue import SqlCourtRepository, SqlVenueRepository
 from app.services.auth_service import AuthService
+from app.services.claim_service import ClaimService
 from app.services.ports import IdentityProvider
 from app.services.profile_service import ProfileService
 from app.services.schedule_service import ScheduleService
@@ -54,6 +56,26 @@ def get_access_policy() -> AccessPolicy:
 
 def get_account_repository(connection: DbConnection) -> SqlAccountRepository:
     return SqlAccountRepository(connection)
+
+
+def get_unit_of_work(connection: DbConnection) -> UnitOfWork:
+    """One UnitOfWork per request: FastAPI caches it, so every service shares its lock order."""
+    return UnitOfWork(connection)
+
+
+def get_claim_service(
+    connection: DbConnection,
+    uow: Annotated[UnitOfWork, Depends(get_unit_of_work)],
+    parameters: Annotated[PolicyParameters, Depends(get_policy_parameters)],
+) -> ClaimService:
+    """Court Claims for every feature that writes a hold or a soft lock (F03, F05, F06)."""
+    return ClaimService(
+        SqlVenueRepository(connection),
+        SqlCourtRepository(connection),
+        SqlClaimRepository(connection),
+        uow,
+        parameters,
+    )
 
 
 def get_auth_service(

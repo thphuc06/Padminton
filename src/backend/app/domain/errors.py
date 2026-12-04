@@ -54,6 +54,19 @@ class Conflict(DomainError):
     code = "conflict"
 
 
+class IntervalTaken(Conflict):
+    """Another valid occupancy right covers part of the interval (BR-04, NFR-08; HTTP 409).
+
+    Raised when ex_court_claims_no_overlap rejects a new claim. It never says who holds the
+    interval (BR-16); the client reloads the schedule to show the current labels (FR-13).
+    """
+
+    code = "interval_taken"
+
+    def __init__(self, message: str = "This time slot is no longer available.") -> None:
+        super().__init__(message)
+
+
 class SaveFailed(DomainError):
     """The change could not be saved; nothing was changed (HTTP 500, e.g. UC-01 E2)."""
 

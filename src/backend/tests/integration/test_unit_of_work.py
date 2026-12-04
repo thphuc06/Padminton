@@ -13,8 +13,7 @@ def test_venue_and_account_locks_are_taken_in_the_transaction(db: Connection) ->
     player = create_player(db)
     uow = UnitOfWork(db)
 
-    uow.lock_venue("share")
-    uow.lock_venue("update")
+    uow.lock_venue("update")  # a configuration change takes update first, never share -> update
     uow.lock_account(player)
 
     locked = db.execute(
