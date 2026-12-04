@@ -1,28 +1,24 @@
-# One-time (idempotent) bootstrap of a hosted Supabase project: base configuration
+# One-time (idempotent) bootstrap of the production Supabase project: base configuration
 # (supabase/seed.sql, PA4 Table 2.5d) and the test accounts (PA4 Table 2.5c).
 # Never loads scenario data and never deletes anything. Run it after the migrations exist
-# on the target (deploy.yml for production, deploy-test-env.yml for test).
+# (deploy.yml applies them). The team runs production only; local stacks are seeded by
+# `supabase db reset` and `python -m app.cli.seed accounts`.
 #
-#   gh workflow run bootstrap.yml -f target=production -f dry_run=true
-#   gh workflow run bootstrap.yml -f target=production -f dry_run=false
+#   gh workflow run bootstrap.yml -f dry_run=true
+#   gh workflow run bootstrap.yml -f dry_run=false
 
 name: Bootstrap
 
 on:
   workflow_dispatch:
     inputs:
-      target:
-        description: "GitHub environment to bootstrap"
-        type: choice
-        options: [test, production]
-        default: test
       dry_run:
         description: "Only check the connection and print the plan"
         type: boolean
         default: true
 
 concurrency:
-  group: bootstrap-${{ inputs.target }}
+  group: bootstrap-production
   cancel-in-progress: false
 
 permissions:
@@ -37,7 +33,7 @@ jobs:
     name: bootstrap
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    environment: ${{ inputs.target }}
+    environment: production
     env:
       DRY_RUN: ${{ inputs.dry_run }}
       SUPABASE_URL: ${{ vars.SUPABASE_URL }}
@@ -56,7 +52,7 @@ jobs:
             [ -n "${!name}" ] || missing="$missing $name"
           done
           if [ -n "$missing" ]; then
-            echo "::error title=Bootstrap not configured::Missing in environment ${{ inputs.target }}:$missing"
+            echo "::error title=Bootstrap not configured::Missing in environment production:$missing"
             exit 1
           fi
 
@@ -88,13 +84,13 @@ jobs:
         run: |
           uv run --no-dev python -m app.cli.seed base-config --sql ../../supabase/seed.sql
           uv run --no-dev python -m app.cli.seed accounts
-          echo "Bootstrap of **${{ inputs.target }}** done: base configuration and 8 test accounts." >> "$GITHUB_STEP_SUMMARY"
+          echo "Bootstrap of **production** done: base configuration and 8 test accounts." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Dry-run plan
         if: env.DRY_RUN == 'true'
         run: |
           {
-            echo "### Bootstrap plan for ${{ inputs.target }} (nothing was changed)"
+            echo "### Bootstrap plan for production (nothing was changed)"
             echo "1. Upsert the venue, the 17:00-21:00 peak price and Courts 1-4 (supabase/seed.sql)."
             echo "2. Create or update admin1, admin2 and playera-playerf; promote the admins."
           } >> "$GITHUB_STEP_SUMMARY"

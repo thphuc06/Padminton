@@ -1,0 +1,60 @@
+# Remove test registrations (*@test.invalid) and everything they own from production.
+#
+# PR previews on Vercel call the production API, so accounts registered while testing a
+# preview are real. Team rule: register only with addresses ending in @test.invalid.
+# Run this before every demo or test session. The 8 test accounts (@padminton.vn) and
+# administrators are never touched. Dry run by default.
+#
+#   gh workflow run purge-test-registrations.yml -f dry_run=true
+#   gh workflow run purge-test-registrations.yml -f dry_run=false
+
+name: Purge test registrations
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only report what would be deleted"
+        type: boolean
+        default: true
+
+concurrency:
+  group: purge-test-registrations
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  UV_VERSION: "0.13.9"
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  purge:
+    name: purge
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: production
+    env:
+      DRY_RUN: ${{ inputs.dry_run }}
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.0  # this action publishes no major-version tag
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: src/backend/uv.lock
+
+      - name: Purge *@test.invalid accounts
+        working-directory: src/backend
+        run: |
+          uv sync --frozen --no-dev
+          args=()
+          [ "$DRY_RUN" = "true" ] || args+=(--apply)
+          uv run --no-dev python -m app.cli.seed purge-test-registrations "${args[@]}" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
