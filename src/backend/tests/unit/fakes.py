@@ -1,15 +1,17 @@
 """In-memory fakes of the service ports (docs/test/test-conventions.md, "Unit tests")."""
 
 from collections.abc import Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime
 from uuid import UUID, uuid4
 
 from app.domain.account import AccountProfile, Registration
-from app.domain.enums import Role, SkillLevel
+from app.domain.claims import NewClaim
+from app.domain.enums import ClaimKind, ClaimStatus, Role, SkillLevel
 from app.domain.schedule import CourtOccupancy
 from app.domain.venue import Court, VenueConfig
-from app.services.ports import EmailAlreadyRegistered
+from app.repositories.unit_of_work import LockOrderError
+from app.services.ports import ClaimOverlap, EmailAlreadyRegistered, VenueLockMode
 
 
 class FakeAccounts:
@@ -110,6 +112,145 @@ class FakeCourts:
 
     def get_court(self, court_id: int) -> Court | None:
         return next((c for c in self.courts if c.id == court_id), None)
+
+
+@dataclass
+class StoredClaim:
+    id: int
+    court_id: int
+    owner_id: UUID
+    start: datetime
+    end: datetime
+    kind: ClaimKind
+    status: ClaimStatus
+    expires_at: datetime | None
+
+
+class FakeClaimStore:
+    """ClaimStore that behaves like court_claims and its exclusion constraint.
+
+    As in PostgreSQL, the overlap check looks only at the stored status: a hold or soft lock
+    whose expiry has passed still blocks until expire_stale marks it expired.
+    """
+
+    def __init__(self) -> None:
+        self.rows: list[StoredClaim] = []
+        self.calls: list[str] = []
+
+    def add(
+        self,
+        *,
+        court_id: int,
+        owner_id: UUID,
+        start: datetime,
+        end: datetime,
+        kind: ClaimKind,
+        status: ClaimStatus,
+        expires_at: datetime | None,
+    ) -> StoredClaim:
+        """Store a claim as it is in the database, e.g. an elapsed hold still marked active."""
+        row = StoredClaim(
+            id=len(self.rows) + 1,
+            court_id=court_id,
+            owner_id=owner_id,
+            start=start,
+            end=end,
+            kind=kind,
+            status=status,
+            expires_at=expires_at,
+        )
+        self.rows.append(row)
+        return row
+
+    def expire_stale(self, court_id: int, start: datetime, end: datetime, now: datetime) -> int:
+        self.calls.append("expire_stale")
+        changed = 0
+        for row in self.rows:
+            if (
+                row.court_id == court_id
+                and row.status is ClaimStatus.ACTIVE
+                and row.kind is not ClaimKind.BOOKING
+                and row.expires_at is not None
+                and row.expires_at <= now
+                and row.start < end
+                and start < row.end
+            ):
+                row.status = ClaimStatus.EXPIRED
+                changed += 1
+        return changed
+
+    def insert(self, claim: NewClaim) -> int:
+        self.calls.append("insert")
+        start, end = claim.interval.start, claim.interval.end
+        if any(
+            row.court_id == claim.court_id
+            and row.status is ClaimStatus.ACTIVE
+            and row.start < end
+            and start < row.end
+            for row in self.rows
+        ):
+            raise ClaimOverlap("ex_court_claims_no_overlap")
+        row = self.add(
+            court_id=claim.court_id,
+            owner_id=claim.owner_id,
+            start=start,
+            end=end,
+            kind=claim.kind,
+            status=ClaimStatus.ACTIVE,
+            expires_at=claim.expires_at,
+        )
+        return row.id
+
+    def count_valid_holds(self, owner_id: UUID, now: datetime) -> int:
+        return sum(
+            1
+            for row in self.rows
+            if row.owner_id == owner_id
+            and row.kind is ClaimKind.TEMPORARY_HOLD
+            and row.status is ClaimStatus.ACTIVE
+            and row.expires_at is not None
+            and now < row.expires_at
+        )
+
+
+_LOCK_RANK = {"venue": 1, "account": 2, "post": 3}
+
+
+class FakeUnitOfWork:
+    """UnitOfWork that records the locks taken and enforces the same rules as the SQL one (order
+    Venue -> Account -> Post, no share-to-update upgrade), so a service test fails on a
+    deadlock-prone order."""
+
+    def __init__(self, existing_posts: set[int] | None = None) -> None:
+        self.locks: list[str] = []
+        self.existing_posts = existing_posts or set()
+        self._highest = 0
+        self._venue_mode: VenueLockMode | None = None
+
+    def _enter(self, kind: str, label: str) -> None:
+        rank = _LOCK_RANK[kind]
+        if rank < self._highest:
+            raise LockOrderError(f"{kind} lock requested after a later lock")
+        self._highest = rank
+        self.locks.append(label)
+
+    @property
+    def venue_locked(self) -> bool:
+        return self._venue_mode is not None
+
+    def lock_venue(self, mode: VenueLockMode) -> None:
+        if mode == "update" and self._venue_mode == "share":
+            raise LockOrderError("venue share lock upgraded to update; take update first")
+        self._enter("venue", f"venue:{mode}")
+        if self._venue_mode != "update":
+            self._venue_mode = mode
+
+    def lock_account(self, account_id: UUID) -> None:
+        self._enter("account", f"account:{account_id}")
+
+    def lock_post(self, post_id: int) -> bool:
+        self._enter("post", f"post:{post_id}")
+        return post_id in self.existing_posts
 
 
 class FakeClaims:

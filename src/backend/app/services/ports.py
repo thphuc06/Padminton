@@ -6,10 +6,11 @@ Repositories and adapters implement them; unit tests replace them with in-memory
 
 from collections.abc import Sequence
 from datetime import datetime
-from typing import Protocol
+from typing import Literal, Protocol
 from uuid import UUID
 
 from app.domain.account import AccountProfile, Registration
+from app.domain.claims import NewClaim
 from app.domain.enums import Role, SkillLevel
 from app.domain.schedule import CourtOccupancy
 from app.domain.venue import Court, VenueConfig
@@ -87,4 +88,49 @@ class ClaimRepository(Protocol):
         self, court_ids: Sequence[int], start: datetime, end: datetime
     ) -> list[CourtOccupancy]:
         """Active claims of these courts that overlap [start, end), without owner data."""
+        ...
+
+
+# --- Court Claims: writing occupancy rights (F03, F05, F06, F09) -----------------------------
+
+
+class ClaimOverlap(Exception):
+    """The database rejected a new claim with ex_court_claims_no_overlap (BR-04, ADR-003)."""
+
+
+class ClaimStore(Protocol):
+    def expire_stale(self, court_id: int, start: datetime, end: datetime, now: datetime) -> int:
+        """Mark ACTIVE holds and soft locks of [start, end) on this court with expires_at <= now
+        as EXPIRED; return how many changed. Bookings are never touched (ADR-004)."""
+        ...
+
+    def insert(self, claim: NewClaim) -> int:
+        """Insert an ACTIVE claim and return its id. Raises ClaimOverlap when another ACTIVE
+        claim of the court overlaps it; the caller's transaction stays usable."""
+        ...
+
+    def count_valid_holds(self, owner_id: UUID, now: datetime) -> int:
+        """Recruitment holds of this owner that still block their interval (BR-09)."""
+        ...
+
+
+VenueLockMode = Literal["share", "update"]
+
+
+class UnitOfWork(Protocol):
+    """Row locks on the request's transaction, in the order Venue -> Account -> Post -> Claim
+    -> Requests (PA3 Section 4.2.6). Taking an earlier lock after a later one, or upgrading the
+    venue lock from share to update, raises."""
+
+    @property
+    def venue_locked(self) -> bool:
+        """Whether the venues row is locked in this transaction (share or update)."""
+        ...
+
+    def lock_venue(self, mode: VenueLockMode) -> None: ...
+
+    def lock_account(self, account_id: UUID) -> None: ...
+
+    def lock_post(self, post_id: int) -> bool:
+        """Lock one recruitment post; False when it does not exist."""
         ...
