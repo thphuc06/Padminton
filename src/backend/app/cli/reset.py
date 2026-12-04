@@ -1,4 +1,7 @@
-"""Reset the data of the system test environment (PA4 Section 2.5, risk TR4).
+"""Reset the data of a LOCAL test session (PA4 Section 2.5, risk TR4).
+
+The team runs one hosted environment only (production). System-test sessions that need the
+test clock run on a laptop: local Supabase stack + `APP_ENV=test docker compose up`.
 
 Empties the application tables and the test objects in the post-images bucket, reloads the
 base configuration and the scenario data, and keeps the test accounts of PA4 Table 2.5c.
@@ -9,13 +12,14 @@ Test date D is the session date + 7 days (Asia/Ho_Chi_Minh), so every time a tes
 the test clock is later than the database clock. Scenario SQL files may use the
 placeholders {{D}}, {{D+1}}, ... {{D+3}}, which are replaced by ISO dates (YYYY-MM-DD).
 
-NEVER run this against production: it deletes data. The command refuses to run without
---confirm-test-data, and the only workflow that calls it uses the `test` environment.
+It deletes data, so it refuses to run without --confirm-test-data AND unless both
+DATABASE_URL and SUPABASE_URL point at the local stack (require_local_target).
 """
 
 import re
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx
 from sqlalchemy import Connection, create_engine, text
@@ -39,7 +43,19 @@ APPLICATION_TABLES = (
     "public.courts",
 )
 
+LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1", "host.docker.internal"})
+
 _PLACEHOLDER = re.compile(r"\{\{D(?:\+(\d+))?\}\}")
+
+
+def require_local_target(database_url: str, supabase_url: str) -> None:
+    """Refuse to reset anything that is not the local Supabase stack (never production)."""
+    for name, url in (("DATABASE_URL", database_url), ("SUPABASE_URL", supabase_url)):
+        host = urlsplit(url).hostname or ""
+        if host not in LOCAL_HOSTS:
+            raise SystemExit(
+                f"reset only runs against the local Supabase stack; {name} points at {host!r}"
+            )
 
 
 def compute_test_date(session_date: date | None = None) -> date:
@@ -105,6 +121,7 @@ def clear_bucket(base_url: str, service_key: str) -> int:
 def reset_test_data(
     base_config_sql: Path, scenarios_dir: Path | None, session_date: date | None
 ) -> date:
+    require_local_target(require_env("DATABASE_URL"), require_env("SUPABASE_URL"))
     day_d = compute_test_date(session_date)
     engine = create_engine(sqlalchemy_url(require_env("DATABASE_URL")))
     with engine.begin() as connection:

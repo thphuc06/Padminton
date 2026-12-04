@@ -270,3 +270,64 @@ def test_reset_empties_application_data_and_keeps_test_accounts(db: Connection) 
         {"emails": list(test_emails)},
     ).scalar_one()
     assert after == before
+
+
+# --- Purge of *@test.invalid registrations (production-only setup) ----------------------------
+
+
+def test_purge_removes_test_registrations_and_their_data(db: Connection) -> None:
+    from app.cli.purge import purge_test_registrations
+
+    host = create_player(db, display_name="Preview Host")  # e-mail ends in @test.invalid
+    hold = insert_claim(
+        db,
+        owner=host,
+        court=court_id(db, "Court 2"),
+        start=at(19),
+        end=at(20),
+        kind="temporary_hold",
+        expires_at=at(13),
+    )
+    post_id = db.execute(
+        text(
+            "insert into public.recruitment_posts"
+            " (claim_id, title, skill_min, skill_max, host_group_headcount, additional_places)"
+            " values (:claim, 'Preview post', 3, 5, 2, 2) returning id"
+        ),
+        {"claim": hold},
+    ).scalar_one()
+    db.execute(
+        text(
+            "insert into public.post_images (post_id, position, storage_path, content_type,"
+            " size_bytes) values (:post, 1, 'posts/preview/a.jpg', 'image/jpeg', 10)"
+        ),
+        {"post": post_id},
+    )
+    booking = insert_claim(db, owner=host, court=court_id(db, "Court 3"), start=at(18), end=at(19))
+    db.execute(
+        text(
+            "insert into public.bookings (claim_id, source, headcount, total_price)"
+            " values (:id, 'web', 2, 150000)"
+        ),
+        {"id": booking},
+    )
+    keep = db.execute(text("select count(*) from auth.users where email like '%@padminton.vn'"))
+    keep_count = keep.scalar_one()
+
+    report = purge_test_registrations(db)
+
+    assert report.counts["auth.users"] >= 1
+    assert report.storage_paths == ["posts/preview/a.jpg"]
+    for table, column, value in (
+        ("auth.users", "id", host),
+        ("public.court_claims", "owner_id", host),
+        ("public.recruitment_posts", "id", post_id),
+        ("public.bookings", "claim_id", booking),
+    ):
+        count = db.execute(
+            text(f"select count(*) from {table} where {column} = :v"),  # noqa: S608
+            {"v": value},
+        ).scalar_one()
+        assert count == 0, table
+    after = db.execute(text("select count(*) from auth.users where email like '%@padminton.vn'"))
+    assert after.scalar_one() == keep_count

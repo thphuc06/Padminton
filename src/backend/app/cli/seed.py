@@ -3,10 +3,11 @@
     python -m app.cli.seed base-config --sql ../../supabase/seed.sql
     python -m app.cli.seed accounts
     python -m app.cli.seed reset --sql ../../supabase/seed.sql \
-        --scenarios ../../supabase/scenarios --confirm-test-data    # test project only
+        --scenarios ../../supabase/scenarios --confirm-test-data    # local stack only
+    python -m app.cli.seed purge-test-registrations [--apply]       # *@test.invalid accounts
 
 Environment:
-  DATABASE_URL               database of the target project (local stack, test or production)
+  DATABASE_URL               database of the target project (local stack or production)
   SUPABASE_URL               project URL, for the Auth Admin API
   SUPABASE_SERVICE_ROLE_KEY  server-only key (legacy JWT or sb_secret_...)
   TEST_ADMIN_PASSWORD        password of admin1 and admin2
@@ -177,21 +178,30 @@ def main(argv: list[str] | None = None) -> int:
     base.add_argument("--sql", type=Path, required=True)
     commands.add_parser("accounts", help="create or update the test accounts")
     reset = commands.add_parser(
-        "reset", help="TEST ENVIRONMENT ONLY: empty application data and reload it"
+        "reset", help="LOCAL STACK ONLY: empty application data and reload it"
     )
     reset.add_argument("--sql", type=Path, required=True, help="base configuration SQL")
     reset.add_argument("--scenarios", type=Path, help="directory of scenario *.sql files")
     reset.add_argument("--session-date", type=date.fromisoformat, help="YYYY-MM-DD; D = +7 days")
     reset.add_argument("--confirm-test-data", action="store_true", help="required safety flag")
+    purge = commands.add_parser(
+        "purge-test-registrations",
+        help="remove *@test.invalid accounts and their data (dry run unless --apply)",
+    )
+    purge.add_argument("--apply", action="store_true", help="really delete")
     args = parser.parse_args(argv)
 
     if args.command == "base-config":
         seed_base_config(args.sql)
     elif args.command == "accounts":
         seed_accounts()
+    elif args.command == "purge-test-registrations":
+        from app.cli.purge import run  # local import: purge imports this module
+
+        run(apply=args.apply)
     else:
         if not args.confirm_test_data:
-            raise SystemExit("reset deletes data: pass --confirm-test-data (test project only)")
+            raise SystemExit("reset deletes data: pass --confirm-test-data (local stack only)")
         from app.cli.reset import reset_test_data  # local import: reset imports this module
 
         day_d = reset_test_data(args.sql, args.scenarios, args.session_date)
