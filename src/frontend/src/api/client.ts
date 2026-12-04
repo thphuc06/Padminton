@@ -1,4 +1,5 @@
 import { config } from '../config'
+import type { QuotePrice } from './bookings'
 
 // One error shape for every endpoint (src/backend/README.md, "API conventions").
 export type FieldIssue = { field: string; code: string; message: string }
@@ -7,13 +8,15 @@ export class ApiError extends Error {
   readonly status: number
   readonly code: string
   readonly fields: FieldIssue[]
+  readonly quote?: QuotePrice
 
-  constructor(status: number, code: string, message: string, fields: FieldIssue[] = []) {
+  constructor(status: number, code: string, message: string, fields: FieldIssue[] = [], quote?: QuotePrice) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
     this.fields = fields
+    this.quote = quote
   }
 }
 
@@ -55,5 +58,6 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     typeof error?.code === 'string' ? error.code : 'http_error',
     typeof error?.message === 'string' ? error.message : `HTTP ${response.status}`,
     Array.isArray(error?.fields) ? (error.fields as FieldIssue[]) : [],
+    error?.quote,
   )
 }

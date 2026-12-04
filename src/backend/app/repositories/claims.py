@@ -12,6 +12,7 @@ from datetime import datetime
 from sqlalchemy import Connection, text
 
 from app.domain.enums import ClaimKind, ClaimStatus
+from app.domain.interval import CourtInterval
 from app.domain.schedule import CourtOccupancy
 
 _SELECT_OCCUPANCIES = text(
@@ -47,3 +48,41 @@ class SqlClaimRepository:
             )
             for row in rows
         ]
+
+    def has_overlap(
+        self, interval: CourtInterval, now: datetime, *, excluding: int | None = None
+    ) -> bool:
+        return self._connection.execute(
+            text("""
+                select exists (
+                    select 1 from public.court_claims
+                    where court_id = :court and status = 'active'
+                      and period && tstzrange(:start, :end, '[)')
+                      and (expires_at is null or expires_at > :now)
+                      and id is distinct from cast(:excluding as bigint)
+                )
+                """),
+            {
+                "court": interval.court_id,
+                "start": interval.start,
+                "end": interval.end,
+                "now": now,
+                "excluding": excluding,
+            },
+        ).scalar_one()
+
+    def expire_stale_claims(self, interval: CourtInterval, now: datetime) -> None:
+        self._connection.execute(
+            text("""
+                with stale as (
+                    select id from public.court_claims
+                    where court_id = :court and status = 'active'
+                      and period && tstzrange(:start, :end, '[)')
+                      and expires_at <= :now
+                    order by id for update
+                )
+                update public.court_claims c set status = 'expired'
+                from stale where c.id = stale.id
+                """),
+            {"court": interval.court_id, "start": interval.start, "end": interval.end, "now": now},
+        )

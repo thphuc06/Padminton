@@ -3,6 +3,8 @@ import { Route, Routes } from 'react-router'
 import { RequireAuth } from './auth/RequireAuth'
 import { Layout } from './components/Layout'
 import { AuthPage } from './pages/AuthPage'
+import { BookingPage } from './pages/BookingPage'
+import { MyBookingsPage } from './pages/MyBookingsPage'
 import { CourtDetailsPage } from './pages/CourtDetailsPage'
 import { CourtListPage } from './pages/CourtListPage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -25,12 +27,7 @@ function App() {
           path={PATHS.newBooking}
           element={
             <RequireAuth role="player">
-              <PlaceholderPage
-                title="Xác nhận đặt sân"
-                screen="P-03 Xác nhận đặt sân"
-                feature="F03"
-                description="Nhập số người, xem giá do hệ thống tính và xác nhận trước khi hết thời gian giữ chỗ."
-              />
+              <BookingPage />
             </RequireAuth>
           }
         />
@@ -73,12 +70,7 @@ function App() {
           path={PATHS.myBookings}
           element={
             <RequireAuth role="player">
-              <PlaceholderPage
-                title="Lịch đặt của tôi"
-                screen="P-04 Lịch đặt của tôi"
-                feature="F03, F04"
-                description="Danh sách sân bạn đã đặt, trạng thái và hủy lịch trước hạn."
-              />
+              <MyBookingsPage />
             </RequireAuth>
           }
         />

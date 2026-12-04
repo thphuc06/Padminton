@@ -25,6 +25,7 @@ from app.domain.errors import (
     Forbidden,
     InvalidInput,
     NotFound,
+    PriceChanged,
     SaveFailed,
     Unauthorized,
 )
@@ -75,8 +76,15 @@ def _bearer_challenge(status_code: int) -> dict[str, str] | None:
 async def _domain_error(_: Request, exc: DomainError) -> JSONResponse:
     status_code = _status_of(exc)
     fields = exc.fields if isinstance(exc, InvalidInput) else ()
+    body = error_body(exc.code, exc.message, fields)
+    if isinstance(exc, PriceChanged):
+        body["error"]["quote"] = {
+            "total": exc.quote.total,
+            "slot_prices": list(exc.quote.slot_prices),
+            "peak_slots": list(exc.quote.peak_slots),
+        }
     return JSONResponse(
-        error_body(exc.code, exc.message, fields),
+        body,
         status_code=status_code,
         headers=_bearer_challenge(status_code),
     )
