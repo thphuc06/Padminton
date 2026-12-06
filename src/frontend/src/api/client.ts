@@ -1,5 +1,4 @@
 import { config } from '../config'
-import type { QuotePrice } from './bookings'
 
 // One error shape for every endpoint (src/backend/README.md, "API conventions").
 export type FieldIssue = { field: string; code: string; message: string }
@@ -8,20 +7,21 @@ export class ApiError extends Error {
   readonly status: number
   readonly code: string
   readonly fields: FieldIssue[]
-  readonly quote?: QuotePrice
+  readonly details?: Record<string, unknown>
 
-  constructor(status: number, code: string, message: string, fields: FieldIssue[] = [], quote?: QuotePrice) {
+  constructor(status: number, code: string, message: string, fields: FieldIssue[] = [], details?: Record<string, unknown>) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
     this.fields = fields
-    this.quote = quote
+    this.details = details
   }
 }
 
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
+  /** A JSON body, or FormData for multipart requests (F06 posts with images). */
   body?: unknown
   token?: string | null
   signal?: AbortSignal
@@ -33,7 +33,13 @@ type RequestOptions = {
  */
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = {}
-  if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+  let body: BodyInit | undefined
+  if (options.body instanceof FormData) {
+    body = options.body // the browser sets multipart/form-data with its boundary
+  } else if (options.body !== undefined) {
+    body = JSON.stringify(options.body)
+    headers['Content-Type'] = 'application/json'
+  }
   if (options.token) headers.Authorization = `Bearer ${options.token}`
 
   let response: Response
@@ -41,7 +47,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     response = await fetch(`${config.apiBaseUrl}${path}`, {
       method: options.method ?? 'GET',
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body,
       signal: options.signal,
     })
   } catch (error) {
@@ -52,12 +58,12 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const payload: unknown = await response.json().catch(() => null)
   if (response.ok) return payload as T
 
-  const error = (payload as { error?: Partial<ApiError> } | null)?.error
+  const error = (payload as { error?: Record<string, unknown> } | null)?.error
   throw new ApiError(
     response.status,
     typeof error?.code === 'string' ? error.code : 'http_error',
     typeof error?.message === 'string' ? error.message : `HTTP ${response.status}`,
     Array.isArray(error?.fields) ? (error.fields as FieldIssue[]) : [],
-    error?.quote,
+    error,
   )
 }

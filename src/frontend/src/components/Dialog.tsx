@@ -12,15 +12,27 @@ export function Dialog({
   open,
   onClose,
   title,
+  wide = false,
+  locked = false,
   children,
 }: {
   open: boolean
   onClose: () => void
   title: string
+  /** A wider panel for a form (M-04 Edit match). */
+  wide?: boolean
+  /**
+   * While a request of the dialog runs (M-04 saving an edit): Escape, the backdrop and "Đóng" do
+   * not close it, so the user sees the result and keeps the form if the request fails.
+   */
+  locked?: boolean
   children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
+  // Where the last press started: a drag that starts in a field and ends on the backdrop (e.g.
+  // selecting text in the Edit match form) fires its click on the dialog, and must not close it.
+  const pressedBackdrop = useRef(false)
 
   useEffect(() => {
     const dialog = ref.current
@@ -35,12 +47,29 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className="dialog"
+      className={wide ? 'dialog dialog--wide' : 'dialog'}
       aria-labelledby={titleId}
-      onClose={onClose}
+      onCancel={(event) => {
+        if (locked) event.preventDefault() // Escape
+      }}
+      onClose={() => {
+        // A browser may close the dialog anyway on a repeated Escape (the cancel event cannot
+        // always be prevented); a locked dialog that should stay open is shown again.
+        const dialog = ref.current
+        if (locked && open && dialog && !dialog.open) {
+          dialog.showModal()
+          return
+        }
+        onClose()
+      }}
+      onPointerDown={(event) => {
+        pressedBackdrop.current = event.target === event.currentTarget
+      }}
       onClick={(event) => {
-        // A click on the backdrop (outside the panel) closes the dialog.
-        if (event.target === event.currentTarget) onClose()
+        // A click on the backdrop (outside the panel) closes the dialog, if it started there.
+        const fromBackdrop = pressedBackdrop.current
+        pressedBackdrop.current = false
+        if (event.target === event.currentTarget && fromBackdrop && !locked) onClose()
       }}
     >
       {open && (
@@ -49,7 +78,7 @@ export function Dialog({
             <h2 id={titleId} className="dialog__title">
               {title}
             </h2>
-            <button type="button" className="dialog__close" onClick={onClose}>
+            <button type="button" className="dialog__close" onClick={onClose} disabled={locked}>
               <CloseIcon />
               <span>Đóng</span>
             </button>

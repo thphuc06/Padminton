@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link, useLocation } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
 
 import { bookingCode, fetchMyBookings } from '../api/bookings'
 import { useApiData } from '../api/useApiData'
@@ -14,7 +14,16 @@ import { courtUrl, PATHS } from '../routes'
 export function MyBookingsPage() {
   usePageTitle('Lịch đặt của tôi')
   const { getToken, profile } = useAuth()
-  const { state } = useLocation()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [confirmedId] = useState(
+    () => (location.state as { confirmedId?: number } | null)?.confirmedId,
+  )
+  useEffect(() => {
+    if (location.state) {
+      void navigate(location.pathname + location.search, { replace: true, state: null })
+    }
+  }, [location, navigate])
   const [past, setPast] = useState(false)
   const { data, error, loading, reload } = useApiData(profile?.id ?? '', async (signal) =>
     fetchMyBookings(await getToken(), signal),
@@ -23,7 +32,7 @@ export function MyBookingsPage() {
   const bookings = data?.bookings ?? []
   const upcoming = bookings.filter((item) => item.status === 'confirmed' && Date.parse(item.end) > now)
   const visible = past ? bookings.filter((item) => item.status === 'canceled' || Date.parse(item.end) <= now) : upcoming
-  const confirmed = bookings.find((item) => item.id === state?.confirmedId)
+  const confirmed = bookings.find((item) => item.id === confirmedId)
   return (
     <section>
       <h1 className="page__title page__title--tight">Lịch đặt của tôi</h1>
@@ -38,9 +47,9 @@ export function MyBookingsPage() {
               Đặt sân thành công: {bookingCode(confirmed.id)} · {confirmed.court_name}, {dateLabel(venueDateOf(confirmed.start))}, {timeOf(confirmed.start)}–{timeOf(confirmed.end)}.
             </p>
           )}
-          <div className="booking-tabs" aria-label="Lọc lịch đặt">
-            <button type="button" aria-pressed={!past} onClick={() => setPast(false)}>Sắp tới ({upcoming.length})</button>
-            <button type="button" aria-pressed={past} onClick={() => setPast(true)}>Đã qua &amp; đã hủy</button>
+          <div className="tabs tabs--page" aria-label="Lọc lịch đặt">
+            <button type="button" className="tabs__tab" aria-pressed={!past} onClick={() => setPast(false)}>Sắp tới ({upcoming.length})</button>
+            <button type="button" className="tabs__tab" aria-pressed={past} onClick={() => setPast(true)}>Đã qua &amp; đã hủy</button>
           </div>
           {visible.length ? (
             <div className="booking-table-wrap">

@@ -7,9 +7,9 @@ FastAPI application of Padminton. See the repository README for local setup and 
 | Package | Content | Depends on |
 |---|---|---|
 | `app/api` | Routers (`routes/`), request/response models, `deps.py` (authentication, services), `errors.py` (error format) | services, domain |
-| `app/services` | Business operations and their transaction (`AuthService`, `ProfileService`, `ScheduleService`, …); `ports.py` holds the interfaces they use | domain, `ports` |
-| `app/domain` | Rules without HTTP or SQL: enums, `Actor`, `AccessPolicy`, errors, validation, policy parameters, venue and courts, `CourtInterval`/`IntervalPolicy` (BR-03), `PricePolicy` (BR-05), slot labels (FR-09) | nothing |
-| `app/repositories` | SQL over the Section 5 schema, `UnitOfWork` row locks | domain |
+| `app/services` | Business operations and their transaction (`AuthService`, `ProfileService`, `ScheduleService`, `ClaimService`, …); `ports.py` holds the interfaces they use | domain, `ports` |
+| `app/domain` | Rules without HTTP or SQL: enums, `Actor`, `AccessPolicy`, errors, validation, policy parameters, venue and courts, `CourtInterval`/`IntervalPolicy` (BR-03), `PricePolicy` (BR-05), slot labels (FR-09), `NewClaim` | nothing |
+| `app/repositories` | SQL over the Section 5 schema, `UnitOfWork` row locks (with a lock-order guard) | domain, `ports` |
 | `app/adapters` | Supabase: `TokenAdapter` (JWT), `SupabaseIdentityProvider` (Auth Admin API) | services (`ports`) |
 
 Coverage is measured on `app/services` and `app/domain` (≥ 70% lines, NFR-13); unit-test them with the in-memory fakes in `tests/unit/fakes.py`.
@@ -34,15 +34,41 @@ Coverage is measured on `app/services` and `app/domain` (≥ 70% lines, NFR-13);
   | `Unauthorized` | 401 | `unauthorized` |
   | `Forbidden` | 403 | `forbidden` |
   | `NotFound` | 404 | `not_found` |
-  | `Conflict` (e.g. an occupied interval, NFR-08) | 409 | `conflict` |
+  | `Conflict` | 409 | `conflict` |
+  | `IntervalTaken`: another valid claim covers the interval (BR-04, NFR-08) | 409 | `interval_taken` |
+  | `HoldLimitReached`: the host already has L valid holds (BR-09) | 409 | `hold_limit_reached` |
+  | `PostNotEditable`: the post is Closed, its hold expired or play started (BR-22) | 409 | `post_not_editable` |
+  | `ImageTooLarge`: an image over 5,242,880 bytes (NFR-03) | 413 | `image_too_large` |
+  | `UnsupportedImageType`: not a JPG or PNG file (NFR-03) | 415 | `unsupported_image_type` |
   | `InvalidInput` and malformed requests | 422 | `invalid_input` |
   | `SaveFailed` | 500 | `save_failed` |
   | any unexpected exception (logged with its traceback) | 500 | `internal_error` |
 
-  Field `code` values are stable; the web client maps them to Vietnamese text. Add a new error type to `errors.py` (and its status to `app/api/errors.py`) when a feature needs one, e.g. `Expired` or `PriceChanged`.
+  Field `code` values are stable; the web client maps them to Vietnamese text. Add a new error type to `errors.py` when a feature needs one, e.g. `Expired` or `PriceChanged`: a subclass of an existing error (as `IntervalTaken` is of `Conflict`) keeps its HTTP status and only changes `code`; a new status also needs an entry in `app/api/errors.py`.
 - **Request bodies** use `ConfigDict(extra="forbid")` and strict types, so unknown fields such as `role` are rejected with `422`.
 - **Time.** Read the time from the injected `Clock` (`Depends(get_clock)`), never `datetime.now()`.
-- **Transactions.** Each request runs in one transaction (`get_connection`): it commits when the handler returns and rolls back on any error. Take row locks with `UnitOfWork` in the global order Venue → Account → Post → Claim → Requests.
+- **Transactions.** Each request runs in one transaction (take it through `DbConnection`): it commits before the response is sent and rolls back on any error. Take row locks with the request's `UnitOfWork` (`Depends(get_unit_of_work)`, one per request) in the global order Venue → Account → Post → Claim → Requests; a lock taken after a later one raises `LockOrderError`. The venue lock is `share` for a new or confirmed claim and `update` for a configuration change (F05); a `share` lock is never upgraded to `update` (two such transactions would deadlock), so a configuration change takes `update` first.
+
+## Writing a court claim (Court Claims: F03, F05, F06)
+
+Every new hold or soft lock goes through `ClaimService` (`Depends(get_claim_service)`), in this order inside the request:
+
+```python
+# 1. First lock: operating hours and court status stay fixed until the claim commits.
+uow.lock_venue("share")
+# 2. Only when counting something per account, e.g. the hold limit L (BR-09).
+uow.lock_account(actor.account_id)
+# 3. UC-14 / BR-03: 422 on start, end or court_id.
+interval = claims.check_interval(court_id, start, end, now)
+# 4. The feature's own rules: hold window (BR-07), lock duration (BR-20), headcount...
+# 5. Expire stale claims and insert: 409 interval_taken if another valid claim overlaps.
+claim_id = claims.place(NewClaim(...), now)
+```
+
+- `check_interval` reports `court_id: not_found | court_suspended`, `end: not_after_start` or `start: not_whole_slots | outside_operating_hours | in_past`.
+- `place` checks the interval again, so a caller that skipped `check_interval` still cannot claim a past slot or a suspended court. It then marks holds and soft locks of that interval whose `expires_at <= now` as `expired` (`expire_stale`): without a background job they are still stored as `active`, and the exclusion constraint `ex_court_claims_no_overlap` only looks at the stored status (ADR-004). It then inserts the claim in a savepoint; a remaining overlap becomes `IntervalTaken`, never a 500, and the request's transaction stays usable.
+- A booking is never inserted directly: confirmation (F03, F05) or conversion (F09) changes the claim's `kind` to `booking` (BR-04). `NewClaim` only accepts a hold or a soft lock, with `created_at < expires_at <= start`.
+- `SqlClaimRepository.count_valid_holds(owner_id, now)` counts the holds that still block (BR-09).
 
 ## Endpoints
 
@@ -55,12 +81,26 @@ Coverage is measured on `app/services` and `app/domain` (≥ 70% lines, NFR-13);
 | GET | `/venue` | public | FR-07 (hours, time zone, slot length, base and peak prices) |
 | GET | `/courts` | public | FR-07 (courts and their status) |
 | GET | `/courts/{court_id}` | public | FR-07 (one court; `404` if unknown) |
-| GET | `/schedule?date=&court_id=` | public | UC-04, FR-08–FR-09 (one label per slot; `date` defaults to today in Asia/Ho_Chi_Minh, `court_id` to every court) |
-| PUT | `/booking-attempts/{operation_id}` | player | UC-05/UC-14: start or resume the same direct booking attempt, with its quote and unchanged expiry |
-| POST | `/booking-attempts/{lock_id}/confirm` | player, owner | UC-05: confirm the lock with its operation ID, headcount and accepted total. A changed price returns `409 price_changed` with `error.quote`. |
+| PUT | `/booking-attempts/{operation_id}` | player | UC-05/UC-14: start or resume a direct booking attempt with its original expiry |
+| POST | `/booking-attempts/{lock_id}/confirm` | player, owner | UC-05: confirm with operation ID, headcount and accepted total. A changed price returns `409 price_changed` with `error.quote`. |
 | DELETE | `/booking-attempts/{operation_id}/{lock_id}` | player, owner | UC-05 A1: release an unconfirmed attempt |
-| GET | `/bookings/me` | player | FR-14: the caller's bookings, in start-time order |
+| GET | `/bookings/me` | player | FR-14: the caller's bookings in start-time order |
+| GET | `/schedule?date=&court_id=` | public | UC-04, FR-08–FR-09 (one label per slot; `date` defaults to today in Asia/Ho_Chi_Minh, `court_id` to every court) |
+| POST | `/posts` | player | UC-08 (multipart; creates the post and its hold together; `201`) |
+| GET | `/holds/preview?court_id=&start=&end=` | player | M-03 (hold deadline and price the post would get now; writes nothing) |
+| GET | `/posts/{post_id}` | public | FR-32 (a token is optional: `is_host` is true for the host) |
+| PATCH | `/posts/{post_id}` | host | UC-18 (multipart; only the fields sent change) |
+| GET | `/me/posts` | player | M-05 (the posts the player hosts, latest session first) |
 
 Slot labels: `booked` > `held` (`held_kind`: `recruitment_hold` or `soft_lock`) > `unavailable` (`unavailable_reason`: `past` or `suspended`) > `available`. A hold or soft lock stops blocking at `expires_at` by server time, with no background job (ADR-004). The schedule never returns who holds a slot (BR-16, NFR-15).
+
+### Recruitment posts (F06)
+
+- **Form fields.** `POST /posts`: `court_id`, `start`, `end` (ISO 8601 with offset, as `GET /schedule` returns them), `title`, `description`, `skill_min`, `skill_max` (1–5), `host_group_headcount` (h), `additional_places` (a) and up to three `images`. `PATCH /posts/{post_id}`: any of the post fields, new `images` and `remove_image_ids`; a field sent empty counts as sent (an empty `description` removes it, an empty `title` is `required`). `court_id`, `start` and `end` are refused with `422 extra_forbidden`: the court, time and hold deadline never change (BR-22). Both take `multipart/form-data` (or `application/x-www-form-urlencoded` without images); any other body, e.g. JSON, is `422 body: form_data_required`. A title has no control characters, a description only line breaks and tabs (`invalid_characters`). A description line break counts as one character whether it is sent as CR LF, CR or LF, and is stored as LF (FR-30). h + a is at most 32,767 (`additional_places: total_out_of_range`), so the headcount h + q of a linked booking always fits its `smallint` (BR-18).
+- **Hold.** `hold_expires_at = min(created + 48 h, start − 6 h)` and must leave at least 30 minutes (`422 start: hold_window_too_short`, BR-07). A host has at most 2 valid holds (`409 hold_limit_reached`, BR-09). Editing never moves the deadline.
+- **Statuses**, derived on every read by server time (BR-19): `court_status` is `held`, `court_secured` (after F09), `hold_expired` or `court_canceled`; `recruitment_status` is `closed` when the court status is `hold_expired`/`court_canceled` or play has started, otherwise `full` when `remaining = 0`, otherwise `recruiting`. `planned_total = h + a`, `remaining = a − q`.
+- **Edits** (BR-22): only by the host, while the post is `recruiting` or `full`; `a ≥ q`. A new skill range turns Pending requests outside it into Invalid; `remaining = 0` turns every Pending request into Invalid (FR-46); with a linked booking, its headcount becomes `max(p, h + q)` (BR-18).
+- **Images** (BR-17, NFR-03): JPG or PNG recognised by their bytes, at most 5,242,880 bytes each and three per post, checked before anything is written (`413`, `415`, `422 images: too_many`). They are stored only after every other check passed, at `posts/<random>.jpg|png` in the public `post-images` bucket; if a later step of the service fails, the uploaded objects are deleted again. An object that cannot be deleted stays in the bucket unreferenced and its path is logged as a warning (`purge` only removes objects that a post refers to; the local `reset` empties the bucket). Responses give the object `path`; the web client builds `<VITE_SUPABASE_URL>/storage/v1/object/public/post-images/<path>` (the API may reach Supabase through another host name, e.g. inside Docker). Removed images are deleted from storage after the edit commits.
+- **Privacy** (BR-16, NFR-15): a post shows the host's display name only, never a phone number, an e-mail or an account id.
 
 The full contract is the OpenAPI document at `/docs` (PA3 DG-07).

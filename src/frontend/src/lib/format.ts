@@ -97,6 +97,11 @@ export function longDateLabel(isoDate: string): string {
   return `${WEEKDAY_LONG[weekday]}, ${day}/${month}/${year}`
 }
 
+/** "13:00, T6 04/12/2026" for an ISO instant (hold deadlines, F06). */
+export function dateTimeLabel(iso: string): string {
+  return `${timeOf(iso)}, ${dateLabel(venueDateOf(iso))}`
+}
+
 /** "LN" for "Lan Nguyễn": first letters of the first and last words. */
 export function initials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean)

@@ -22,7 +22,7 @@ test('UC-05: a player releases a soft lock, then confirms a two-slot booking', a
   await expect(page.getByRole('link', { name: 'Lịch đặt của tôi' }).first()).toBeAttached()
 
   // Each project and retry writes its own future interval.
-  const day = addDays(venueToday(), 300 + 100 * info.parallelIndex + Math.floor(Math.random() * 90))
+  const day = addDays(venueToday(), 400 + 100 * info.parallelIndex + Math.floor(Math.random() * 90))
   await page.goto('/?date=' + day)
   await page.getByRole('link', { name: 'Xem chi tiết Court 1' }).click()
   const first = page.getByRole('button', { name: /^16:00–/ })
@@ -63,13 +63,27 @@ test('UC-05: a player releases a soft lock, then confirms a two-slot booking', a
   await headcount.fill('4')
   await expect(page.getByRole('complementary', { name: 'Giá đặt sân' })).toContainText('270.000 đ')
   expect(await page.evaluate<number>('document.documentElement.scrollWidth')).toBeLessThanOrEqual(360)
+  await page.route('**/booking-attempts/*/confirm', (route) => route.fulfill({
+    status: 401,
+    json: { error: { code: 'unauthorized', message: 'Expired session', fields: [] } },
+  }), { times: 1 })
+  const confirmUrl = page.url()
   await confirm.click()
-
+  await expect(page).toHaveURL(/\/login\?next=/)
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Mật khẩu').fill(password)
+  await page.getByRole('button', { name: 'Đăng nhập' }).click()
+  await expect(page).toHaveURL(confirmUrl)
+  await headcount.fill('4')
+  await confirm.click()
   await expect(page).toHaveURL(/\/my-bookings$/)
   await expect(page.getByText(/Đặt sân thành công: #B-\d+/)).toBeVisible()
   const booking = page.getByRole('row').filter({ hasText: '270.000 đ' })
   await expect(booking).toContainText('16:00–18:00')
   await expect(booking).toContainText('Đã xác nhận')
   await expect(booking.locator('[data-label="Số người"]')).toHaveText('4')
+  await page.reload()
+  await expect(page.getByText(/Đặt sân thành công: #B-/)).toHaveCount(0)
+  await expect(booking).toContainText('Đã xác nhận')
   expect(await page.evaluate<number>('document.documentElement.scrollWidth')).toBeLessThanOrEqual(360)
 })

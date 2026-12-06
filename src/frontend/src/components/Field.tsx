@@ -98,6 +98,31 @@ export function SelectField({ id, label, hint, error, required, children, ...sel
   )
 }
 
+type TextAreaFieldProps = Omit<ComponentProps<'textarea'>, 'id'> & {
+  id: string
+  label: string
+  hint?: ReactNode
+  error?: string
+}
+
+export function TextAreaField({ id, label, hint, error, required, ...textarea }: TextAreaFieldProps) {
+  return (
+    <FieldFrame id={id} label={label} required={required} hint={hint} error={error}>
+      {(describedBy) => (
+        <textarea
+          id={id}
+          name={id}
+          className="input input--textarea"
+          aria-required={required || undefined}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
+          {...textarea}
+        />
+      )}
+    </FieldFrame>
+  )
+}
+
 /** A form-level message: role="alert" for errors, role="status" for success. */
 export function FormMessage({ kind, children }: { kind: 'error' | 'success'; children: ReactNode }) {
   return (

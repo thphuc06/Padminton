@@ -1,5 +1,6 @@
 """Business rules of UC-05/UC-14 that run independently of PostgreSQL."""
 
+from contextlib import nullcontext
 from datetime import datetime, time
 from unittest.mock import Mock
 from uuid import uuid4
@@ -11,13 +12,13 @@ from app.domain.access_policy import AccessPolicy
 from app.domain.actor import Actor
 from app.domain.booking import LockOperation, SoftLock
 from app.domain.enums import ClaimKind, ClaimStatus, CourtStatus, Role
-from app.domain.errors import Conflict, LockExpired
-from app.domain.interval import CourtInterval, IntervalPolicy
+from app.domain.errors import InvalidInput, LockExpired
+from app.domain.interval import CourtInterval
 from app.domain.policy_parameters import DEFAULT_POLICY
 from app.domain.venue import Court, VenueConfig
 from app.services.booking_service import BookingService
-from app.services.interval_validation import IntervalValidator
-from app.services.ports import BookingRepository, ClaimAvailability, VenueShareLock
+from app.services.claim_service import ClaimService
+from app.services.ports import BookingRepository, ClaimStore, UnitOfWork
 from tests.unit.fakes import FakeCourts, FakeVenues
 
 
@@ -28,27 +29,31 @@ def booking_flow():
     clock = FrozenClock(start.replace(hour=17, minute=55))
     bookings = Mock(spec=BookingRepository)
     bookings.find_lock.return_value = None
-    bookings.create_direct_lock.return_value = 1
-    claims = Mock(spec=ClaimAvailability)
-    claims.has_overlap.return_value = False
+    store = Mock(spec=ClaimStore)
+    store.insert.return_value = 1
+    courts = FakeCourts([Court(1, "Court 1", None, CourtStatus.ACTIVE)])
+    venues = FakeVenues(VenueConfig("Padminton", "VN", time(5), time(22), 120000))
+    uow = Mock(spec=UnitOfWork)
+    uow.venue_locked = True
+    uow.savepoint.side_effect = nullcontext
     parameters = DEFAULT_POLICY
     service = BookingService(
         bookings,
-        claims,
-        FakeCourts([Court(1, "Court 1", None, CourtStatus.ACTIVE)]),
-        FakeVenues(VenueConfig("Padminton", "VN", time(5), time(22), 120000)),
-        IntervalValidator(IntervalPolicy(parameters.slot_length), claims),
-        Mock(spec=VenueShareLock),
+        ClaimService(venues, courts, store, uow, parameters),
+        store,
+        courts,
+        venues,
+        uow,
         AccessPolicy(),
         clock,
         parameters,
     )
-    return service, bookings, claims, clock, Actor(uuid4(), Role.PLAYER), uuid4(), interval
+    return service, bookings, store, clock, Actor(uuid4(), Role.PLAYER), uuid4(), interval, courts
 
 
 def test_br20_lock_deadline_is_capped_at_start(booking_flow):
-    service, bookings, _, clock, actor, operation, interval = booking_flow
-    quote = service.start_direct(actor, operation, interval)
+    service, bookings, _, clock, actor, operation, interval, _ = booking_flow
+    quote = service.start_direct(actor, operation, interval.court_id, interval.start, interval.end)
     assert quote.expires_at == interval.start
     bookings.find_lock.return_value = SoftLock(
         quote.lock_id,
@@ -66,8 +71,9 @@ def test_br20_lock_deadline_is_capped_at_start(booking_flow):
     bookings.confirm.assert_not_called()
 
 
-def test_uc14_rejects_another_claim_even_with_owned_soft_lock(booking_flow):
-    service, bookings, claims, clock, actor, operation, interval = booking_flow
+def test_uc14_rechecks_a_suspended_court_even_with_owned_soft_lock(booking_flow):
+    service, bookings, store, _, actor, operation, interval, courts = booking_flow
+    courts.courts[0] = Court(1, "Court 1", None, CourtStatus.SUSPENDED)
     bookings.find_lock.return_value = SoftLock(
         7,
         operation,
@@ -78,8 +84,8 @@ def test_uc14_rejects_another_claim_even_with_owned_soft_lock(booking_flow):
         ClaimStatus.ACTIVE,
         interval.start,
     )
-    claims.has_overlap.return_value = True
-    with pytest.raises(Conflict):
+    with pytest.raises(InvalidInput) as rejected:
         service.confirm_direct(actor, operation, 7, 9, 120000)
-    claims.has_overlap.assert_called_once_with(interval, clock.now(), excluding=7)
+    assert rejected.value.fields[0].code == "court_suspended"
+    store.convert_to_booking.assert_not_called()
     bookings.confirm.assert_not_called()

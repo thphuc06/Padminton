@@ -16,11 +16,11 @@ npm run e2e        # Playwright, see e2e/README.md
 | Path | Content |
 |---|---|
 | `src/main.tsx`, `src/App.tsx` | Router and the screens of PA3 Section 6.1 (`src/routes.ts` holds the paths) |
-| `src/api/` | `client.ts` (fetch wrapper, `ApiError`), one module per API area (`accounts.ts`, `courts.ts`), `useApiData.ts` (load / reload / abort), `useApiHealth.ts` |
+| `src/api/` | `client.ts` (fetch wrapper, `ApiError`; JSON or `FormData` bodies), one module per API area (`accounts.ts`, `courts.ts`, `posts.ts`), `useApiData.ts` (load / reload / abort), `useApiHealth.ts` |
 | `src/auth/` | `AuthProvider` (Supabase session + profile from `GET /me`), `useAuth()`, `RequireAuth` |
-| `src/components/` | Layout (header, P-05 account menu, server status), form fields, icons, `Dialog` (native `<dialog>`), `DateField`, `SlotGrid`, price and opening-hours cards |
+| `src/components/` | Layout (header, P-05 account menu, server status), form fields, icons, `Dialog` (native `<dialog>`), `DateField`, `SlotGrid`, price and opening-hours cards, F06 `PostFields`, `ImagePicker`, `PostStatus` |
 | `src/pages/` | One component per screen; `PlaceholderPage` for screens of features not merged yet |
-| `src/lib/` | Vietnamese messages, BR-13 skill scale, client-side validation, formatting (VND, venue dates and times), price list (`venue.ts`), slot labels and selection (`slots.ts`) |
+| `src/lib/` | Vietnamese messages, BR-13 skill scale, client-side validation, formatting (VND, venue dates and times), price list (`venue.ts`), slot labels and selection (`slots.ts`), post statuses and image URLs (`posts.ts`), `useAutoRefresh`, `useFieldFocus` |
 
 ## Screens of F02 (UC-04)
 
@@ -33,7 +33,19 @@ Filters and the chosen slots live in the URL, so a reload, a shared link and the
 
 ### Hand-over from G-02 to P-03 (F03) and M-03 (F06)
 
-A player who chose consecutive Available slots continues with `bookingUrl(interval)` (“Đặt sân ngay”, P-03 at `/bookings/new`) or `newMatchUrl(interval)` (“Tạo kèo”, M-03 at `/matches/new`), both in `src/routes.ts`. The query is `?court_id=<id>&start=<ISO>&end=<ISO>`, with the instants exactly as `GET /schedule` returned them (`+07:00`). The target page reads it with `readInterval(searchParams)` and sends it to its API, which validates the interval again (UC-14); the URL is never trusted. Both routes are placeholders until F03 and F06 replace them.
+A player who chose consecutive Available slots continues with `bookingUrl(interval)` (“Đặt sân ngay”, P-03 at `/bookings/new`) or `newMatchUrl(interval)` (“Tạo kèo”, M-03 at `/matches/new`), both in `src/routes.ts`. The query is `?court_id=<id>&start=<ISO>&end=<ISO>`, with the instants exactly as `GET /schedule` returned them (`+07:00`). The target page reads it with `readInterval(searchParams)` and sends it to its API, which validates the interval again (UC-14); the URL is never trusted. P-03 is a placeholder until F03 replaces it; M-03 is described below.
+
+## Screens of F06 (UC-08, UC-18)
+
+| Path | Screen | Notes |
+|---|---|---|
+| `/matches/new?court_id=&start=&end=` | M-03 Create a match | Shows the interval, the price and the hold deadline the server would give now (`GET /holds/preview`) and the player's valid holds out of L. An interval that cannot be held (past, too close to play, taken meanwhile) replaces the form with the reason and a link back to the same day on G-02. Creating sends `FormData` (`POST /posts`) and opens M-04 |
+| `/my-matches/:postId` | M-04 Host – manage match | Host only (another player gets the 403 page). Court and recruitment status, hold deadline, N, q, r, description and images (FR-32), and the Edit match modal (UC-18): only changed fields are sent, the court, time and hold deadline are read-only; the modal cannot be closed while an edit is sent, and after a stale edit the fields the host did not change show the reloaded values. Reloaded every minute, so the post closes at its deadline by server time |
+| `/my-matches?tab=hosted\|requests` | M-05 My matches | "Kèo tôi làm chủ" lists `GET /me/posts`, latest session first |
+
+Every field is checked in the browser with the server's rules (`postFieldCodes`, `addImages` in `src/lib/validation.ts`), so nothing invalid is sent; the server checks again and its field codes are shown the same way. `multipart/form-data` sends every line break as CR LF; the server stores it as LF and counts it as one character, and so does the browser (`normalizeLineBreaks`, `descriptionLength`). h + a is at most 32,767 in total (`headcountTotalCode`, `total_out_of_range` on `additional_places`), as on the server. Images are JPG or PNG up to 5 MB, three per post; the API returns object paths and `imageUrl()` builds the public URL from `VITE_SUPABASE_URL`. Never send these requests as JSON: the API answers `422 body: form_data_required`.
+
+**F08 and F09 on the same screens.** M-04 has a "Yêu cầu tham gia" card (F08: the request list) and a "Xác nhận đặt sân" card (F09: the court confirmation) in its side column, and M-05 a "Yêu cầu đã gửi" tab (F08: FR-40); each feature replaces its placeholder card in `src/pages/HostMatchPage.tsx` or `src/pages/MyMatchesPage.tsx`. After an approval or a confirmation, call the page's `reload()` so q, r and the statuses come from the server again.
 
 ## Conventions
 

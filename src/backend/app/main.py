@@ -8,9 +8,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.adapters.auth_admin import SupabaseIdentityProvider
+from app.adapters.image_store import SupabaseImageStore
 from app.adapters.token_adapter import TokenAdapter
 from app.api.errors import install_error_handlers
-from app.api.routes import accounts, bookings, courts, health, test_clock
+from app.api.routes import accounts, bookings, courts, health, posts, test_clock
 from app.core.clock import Clock, SystemClock, TestClock
 from app.core.config import Settings, get_settings
 from app.repositories.database import create_db_engine, create_db_gate
@@ -25,6 +26,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.db_gate = create_db_gate()
     app.state.token_adapter = TokenAdapter(settings)
     app.state.identity_provider = SupabaseIdentityProvider(settings)
+    app.state.image_store = SupabaseImageStore(settings)
 
     clock: Clock = TestClock() if settings.test_clock_enabled else SystemClock()
     app.state.clock = clock
@@ -44,6 +46,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(accounts.router)
     app.include_router(courts.router)
     app.include_router(bookings.router)
+    app.include_router(posts.router)
     if settings.test_clock_enabled:
         # Never registered in production (PA4 TR2).
         app.include_router(test_clock.router)

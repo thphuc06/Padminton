@@ -129,7 +129,23 @@ def test_ac11_invalid_interval(api, start, end, reason):
     response = api.start(start, end)
     assert response.status_code == 422
     assert response.json()["error"]["fields"][0]["code"] == reason
+    assert response.json()["error"]["fields"][0]["field"] == "start"
     assert api.mine() == []
+
+
+def test_uc14_reports_unknown_court_and_reversed_interval_by_field(api):
+    api.court = 2**63 - 1
+    unknown = api.start()
+    assert unknown.status_code == 422
+    assert [(item["field"], item["code"]) for item in unknown.json()["error"]["fields"]] == [
+        ("court_id", "not_found"),
+    ]
+    api.court = api.client.get("/courts").json()[0]["id"]
+    reversed_interval = api.start(18, 17)
+    assert reversed_interval.status_code == 422
+    assert [
+        (item["field"], item["code"]) for item in reversed_interval.json()["error"]["fields"]
+    ] == [("end", "not_after_start")]
 
 
 def test_ac11_recheck_suspension_and_price_without_consuming_lock(api, db):
@@ -143,6 +159,7 @@ def test_ac11_recheck_suspension_and_price_without_consuming_lock(api, db):
     rejected = api.confirm(lock)
     assert rejected.status_code == 422
     assert rejected.json()["error"]["fields"][0]["code"] == "court_suspended"
+    assert rejected.json()["error"]["fields"][0]["field"] == "court_id"
     db.execute(text("update public.courts set status = 'active' where id = :id"), {"id": api.court})
     db.execute(text("update public.venues set base_price = 130000 where id = 1"))
     revised = api.confirm(lock)
@@ -164,7 +181,9 @@ def test_ac11_confirmed_booking_blocks_overlap_but_allows_adjacent_slot(api, db)
 def test_ac12_own_or_other_recruitment_hold_blocks_f03(api, db, use_owner, end):
     owner = api.owner if use_owner else create_player(db)
     claim = add_claim(db, api.court, owner, 19, 21, "temporary_hold", expires_at=at(12))
-    assert api.start(19, end).status_code == 409
+    response = api.start(19, end)
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "interval_taken"
     assert api.mine() == []
     assert db.execute(
         text(
@@ -234,6 +253,9 @@ def test_nfr08_exactly_one_of_fifty_parallel_requests_commits(db_engine, make_ap
     try:
         responses = asyncio.run(compete())
         assert sorted(item.status_code for item in responses) == [200] + [409] * 49
+        assert {item.json()["error"]["code"] for item in responses if item.status_code == 409} == {
+            "interval_taken"
+        }
         with db_engine.connect() as connection:
             rows = connection.execute(
                 text("select kind, status from public.court_claims where court_id = :id"),

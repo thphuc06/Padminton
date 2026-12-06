@@ -7,13 +7,17 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Path
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
-from app.api.deps import CurrentActor, DbConnection, get_access_policy
+from app.api.deps import (
+    CurrentActor,
+    DbConnection,
+    get_access_policy,
+    get_claim_service,
+    get_unit_of_work,
+)
 from app.core.clock import Clock, get_clock
 from app.domain.access_policy import AccessPolicy
 from app.domain.booking import MAX_HEADCOUNT, Booking, BookingQuote
 from app.domain.enums import ClaimStatus
-from app.domain.errors import FieldError, InvalidInput
-from app.domain.interval import CourtInterval, IntervalPolicy
 from app.domain.policy_parameters import PolicyParameters, get_policy_parameters
 from app.domain.timezone import BUSINESS_TZ
 from app.repositories.bookings import SqlBookingRepository
@@ -21,7 +25,7 @@ from app.repositories.claims import SqlClaimRepository
 from app.repositories.unit_of_work import UnitOfWork
 from app.repositories.venue import SqlCourtRepository, SqlVenueRepository
 from app.services.booking_service import BookingService
-from app.services.interval_validation import IntervalValidator
+from app.services.claim_service import ClaimService
 
 router = APIRouter(tags=["bookings"])
 ClockDep = Annotated[Clock, Depends(get_clock)]
@@ -30,18 +34,19 @@ LockId = Annotated[int, Path(gt=0, le=2**63 - 1)]
 
 def get_booking_service(
     connection: DbConnection,
+    claims: Annotated[ClaimService, Depends(get_claim_service)],
+    uow: Annotated[UnitOfWork, Depends(get_unit_of_work)],
     access: Annotated[AccessPolicy, Depends(get_access_policy)],
     clock: ClockDep,
     params: Annotated[PolicyParameters, Depends(get_policy_parameters)],
 ) -> BookingService:
-    claims = SqlClaimRepository(connection)
     return BookingService(
         SqlBookingRepository(connection),
         claims,
+        SqlClaimRepository(connection),
         SqlCourtRepository(connection),
         SqlVenueRepository(connection),
-        IntervalValidator(IntervalPolicy(params.slot_length), claims),
-        UnitOfWork(connection),
+        uow,
         access,
         clock,
         params,
@@ -57,16 +62,6 @@ class StartBookingIn(BaseModel):
     court_id: Annotated[int, Field(strict=True, gt=0, le=2**63 - 1)]
     start: AwareDatetime
     end: AwareDatetime
-
-    def to_interval(self) -> CourtInterval:
-        try:
-            return CourtInterval(
-                self.court_id, self.start.astimezone(BUSINESS_TZ), self.end.astimezone(BUSINESS_TZ)
-            )
-        except (OverflowError, ValueError):
-            raise InvalidInput(
-                [FieldError("interval", "invalid_interval", "Enter a valid interval.")]
-            ) from None
 
 
 class ConfirmBookingIn(BaseModel):
@@ -144,7 +139,9 @@ def start_booking(
     body: StartBookingIn,
 ) -> BookingQuoteOut:
     """Acquire a soft lock or resume the same operation without extending it."""
-    return BookingQuoteOut.of(service.start_direct(actor, operation_id, body.to_interval()))
+    return BookingQuoteOut.of(
+        service.start_direct(actor, operation_id, body.court_id, body.start, body.end)
+    )
 
 
 @router.post("/booking-attempts/{lock_id}/confirm", status_code=201)

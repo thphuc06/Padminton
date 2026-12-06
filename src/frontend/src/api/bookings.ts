@@ -1,7 +1,21 @@
 import type { SelectedInterval } from '../routes'
-import { apiRequest } from './client'
+import { ApiError, apiRequest } from './client'
 
 export type QuotePrice = { total: number; slot_prices: number[]; peak_slots: boolean[] }
+
+export function revisedQuote(error: ApiError): QuotePrice | undefined {
+  const quote = error.details?.quote
+  if (error.code !== 'price_changed' || !quote || typeof quote !== 'object') return undefined
+  const { total, slot_prices, peak_slots } = quote as Partial<QuotePrice>
+  if (
+    typeof total === 'number' && Array.isArray(slot_prices) && slot_prices.length > 0 &&
+    slot_prices.every((price) => typeof price === 'number') &&
+    Array.isArray(peak_slots) && peak_slots.length === slot_prices.length &&
+    peak_slots.every((peak) => typeof peak === 'boolean')
+  ) {
+    return { total, slot_prices, peak_slots }
+  }
+}
 
 export type BookingQuote = QuotePrice & {
   lock_id: number

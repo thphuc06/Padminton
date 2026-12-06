@@ -25,10 +25,14 @@ from app.domain.policy_parameters import PolicyParameters, get_policy_parameters
 from app.repositories.accounts import SqlAccountRepository
 from app.repositories.claims import SqlClaimRepository
 from app.repositories.database import get_connection
+from app.repositories.posts import SqlPostRepository
+from app.repositories.unit_of_work import UnitOfWork
 from app.repositories.venue import SqlCourtRepository, SqlVenueRepository
 from app.services.auth_service import AuthService
-from app.services.ports import IdentityProvider
+from app.services.claim_service import ClaimService
+from app.services.ports import IdentityProvider, ImageStore
 from app.services.profile_service import ProfileService
+from app.services.recruitment_service import RecruitmentService
 from app.services.schedule_service import ScheduleService
 
 _bearer = HTTPBearer(auto_error=False)
@@ -54,6 +58,26 @@ def get_access_policy() -> AccessPolicy:
 
 def get_account_repository(connection: DbConnection) -> SqlAccountRepository:
     return SqlAccountRepository(connection)
+
+
+def get_unit_of_work(connection: DbConnection) -> UnitOfWork:
+    """One UnitOfWork per request: FastAPI caches it, so every service shares its lock order."""
+    return UnitOfWork(connection)
+
+
+def get_claim_service(
+    connection: DbConnection,
+    uow: Annotated[UnitOfWork, Depends(get_unit_of_work)],
+    parameters: Annotated[PolicyParameters, Depends(get_policy_parameters)],
+) -> ClaimService:
+    """Court Claims for every feature that writes a hold or a soft lock (F03, F05, F06)."""
+    return ClaimService(
+        SqlVenueRepository(connection),
+        SqlCourtRepository(connection),
+        SqlClaimRepository(connection),
+        uow,
+        parameters,
+    )
 
 
 def get_auth_service(
@@ -121,3 +145,48 @@ def require_admin(
 
 
 AdminActor = Annotated[Actor, Depends(require_admin)]
+
+
+def get_optional_actor(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    adapter: Annotated[TokenAdapter, Depends(get_token_adapter)],
+    auth: Annotated[AuthService, Depends(get_auth_service)],
+) -> Actor | None:
+    """For public endpoints that show more to a signed-in user (e.g. is_host on a post).
+
+    No Authorization header: a guest (None). A header with an invalid token: 401, as on every
+    protected endpoint, so a client never mistakes an expired session for a guest view.
+    """
+    if credentials is None:
+        return None
+    return auth.load_actor(get_current_account_id(credentials, adapter))
+
+
+OptionalActor = Annotated[Actor | None, Depends(get_optional_actor)]
+
+
+def get_image_store(request: Request) -> ImageStore:
+    return request.app.state.image_store
+
+
+def get_recruitment_service(
+    connection: DbConnection,
+    uow: Annotated[UnitOfWork, Depends(get_unit_of_work)],
+    claims: Annotated[ClaimService, Depends(get_claim_service)],
+    images: Annotated[ImageStore, Depends(get_image_store)],
+    access: Annotated[AccessPolicy, Depends(get_access_policy)],
+    clock: Annotated[Clock, Depends(get_clock)],
+    parameters: Annotated[PolicyParameters, Depends(get_policy_parameters)],
+) -> RecruitmentService:
+    """F06 recruitment posts; shares the request's UnitOfWork with ClaimService."""
+    return RecruitmentService(
+        SqlPostRepository(connection),
+        claims,
+        SqlClaimRepository(connection),
+        SqlVenueRepository(connection),
+        images,
+        uow,
+        access,
+        clock,
+        parameters,
+    )

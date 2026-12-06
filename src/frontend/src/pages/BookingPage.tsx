@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 
-import { confirmBooking, releaseBooking, startBooking, type BookingQuote, type QuotePrice } from '../api/bookings'
+import { confirmBooking, releaseBooking, revisedQuote, startBooking, type BookingQuote, type QuotePrice } from '../api/bookings'
 import { ApiError } from '../api/client'
 import { useApiData } from '../api/useApiData'
 import { useAuth } from '../auth/context'
 import { Dialog } from '../components/Dialog'
 import { TextField } from '../components/Field'
-import { CalendarIcon, ClockIcon, CourtIcon, InfoIcon, TagIcon } from '../components/Icons'
+import { CalendarIcon, ChevronRightIcon, ClockIcon, CourtIcon, InfoIcon, TagIcon } from '../components/Icons'
 import { LoadError } from '../components/LoadError'
 import { LoadingState } from '../components/LoadingState'
 import { formatVnd, longDateLabel, timeOf, venueDateOf } from '../lib/format'
+import { fieldMessage, generalMessage } from '../lib/messages'
 import { usePageTitle } from '../lib/usePageTitle'
 import { courtUrl, PATHS, readInterval, type SelectedInterval } from '../routes'
 
@@ -20,12 +21,9 @@ const EXPIRED = 'Phiên giữ chỗ đã hết hạn. Vui lòng chọn lại khu
 
 function failureMessage(error: unknown): string {
   if (error instanceof ApiError) {
-    switch (error.fields.find((field) => field.field === 'interval')?.code) {
-      case 'in_past': return 'Khung giờ này đã bắt đầu. Vui lòng chọn khung giờ khác.'
-      case 'outside_operating_hours': return 'Khung giờ đã chọn nằm ngoài giờ mở cửa.'
-      case 'court_suspended': return 'Sân này đang tạm ngưng nhận đặt.'
-      case 'not_whole_slots': return 'Vui lòng chọn các khung giờ nguyên và liên tiếp.'
-    }
+    const field = error.fields.find(({ field }) => ['court_id', 'start', 'end'].includes(field))
+    if (field) return fieldMessage(field.field, field.code)
+    if (error.code === 'interval_taken') return generalMessage(error)
     if (error.code === 'lock_expired') return EXPIRED
     if (error.status === 403) return 'Bạn không có quyền sử dụng phiên giữ chỗ này.'
     if (error.status === 404) return 'Không tìm thấy sân hoặc phiên giữ chỗ.'
@@ -54,18 +52,27 @@ export function BookingPage() {
 }
 
 function BookingAttempt({ interval, operationId }: { interval: SelectedInterval; operationId: string }) {
-  const { getToken } = useAuth()
+  const { getToken, signOut } = useAuth()
   const { data, loading, error, loadedAt, reload, refreshing } = useApiData(
     operationId,
     async (signal) => startBooking(operationId, interval, await getToken(), signal),
   )
   const back = courtUrl(interval.courtId, venueDateOf(interval.start))
+  const sessionEnded = error instanceof ApiError && error.status === 401
+  useEffect(() => {
+    if (sessionEnded) void signOut()
+  }, [sessionEnded, signOut])
+
+  if (sessionEnded) return <LoadingState label="Đang chuyển đến trang đăng nhập…" />
+
   return (
     <section>
-      <nav className="booking-breadcrumb" aria-label="Đường dẫn">
-        <Link to={PATHS.home}>Sân</Link><span aria-hidden="true">›</span>
-        <Link to={back}>{data?.court_name ?? 'Lịch sân'}</Link><span aria-hidden="true">›</span>
-        <span>Đặt sân ngay</span>
+      <nav className="breadcrumb" aria-label="Đường dẫn">
+        <ol>
+          <li><Link to={PATHS.home}>Sân</Link></li>
+          <li><ChevronRightIcon className="breadcrumb__sep" /><Link to={back}>{data?.court_name ?? 'Lịch sân'}</Link></li>
+          <li aria-current="page"><ChevronRightIcon className="breadcrumb__sep" /> Đặt sân ngay</li>
+        </ol>
       </nav>
       <h1 className="page__title">Xác nhận đặt sân</h1>
       {loading || refreshing ? <LoadingState label="Đang giữ khung giờ…" /> : null}
@@ -106,7 +113,7 @@ function BookingFailure({ error, interval, back, courtName }: {
 function BookingForm({ quote, loadedAt, operationId, interval, back }: {
   quote: BookingQuote; loadedAt: number; operationId: string; interval: SelectedInterval; back: string
 }) {
-  const { getToken } = useAuth()
+  const { getToken, signOut } = useAuth()
   const navigate = useNavigate()
   const [headcount, setHeadcount] = useState('')
   const [price, setPrice] = useState<QuotePrice>(quote)
@@ -138,8 +145,13 @@ function BookingForm({ quote, loadedAt, operationId, interval, back }: {
       const booking = await confirmBooking(quote.lock_id, operationId, count, price.total, await getToken())
       await navigate(PATHS.myBookings, { replace: true, state: { confirmedId: booking.id } })
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'price_changed' && error.quote) {
-        setPrice(error.quote)
+      if (error instanceof ApiError && error.status === 401) {
+        await signOut()
+        return
+      }
+      const changed = error instanceof ApiError ? revisedQuote(error) : undefined
+      if (changed) {
+        setPrice(changed)
         setPriceChanged(true)
       } else {
         setFailure(error)
@@ -158,8 +170,9 @@ function BookingForm({ quote, loadedAt, operationId, interval, back }: {
     try {
       await releaseBooking(quote.lock_id, operationId, await getToken())
       await navigate(back, { replace: true })
-    } catch {
-      setReleaseError(true)
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) await signOut()
+      else setReleaseError(true)
     } finally {
       busy.current = false
       setPending(false)
@@ -188,7 +201,7 @@ function BookingForm({ quote, loadedAt, operationId, interval, back }: {
           step={1}
           value={headcount}
           onChange={(event) => setHeadcount(event.target.value)}
-          hint="Ít nhất 1 người. Số người không làm thay đổi giá."
+          hint="Nhập ít nhất 1 người để xác nhận. Số người không làm thay đổi giá."
           error={headcount && !valid ? 'Nhập số nguyên từ 1 đến 32.767.' : undefined}
         />
         <p className="booking-notice booking-notice--info">
