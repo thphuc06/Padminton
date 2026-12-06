@@ -109,7 +109,7 @@ function CourtDetails({ courtId }: { courtId: number }) {
   const selectable = !isAdmin
 
   function update(changes: Record<string, string | null>) {
-    const next = new URLSearchParams(params)
+    const next = new URLSearchParams(window.location.search)
     for (const [key, value] of Object.entries(changes)) {
       if (value === null) next.delete(key)
       else next.set(key, value)
@@ -121,6 +121,15 @@ function CourtDetails({ courtId }: { courtId: number }) {
     // Only from/to change: the date stays as it is, so the schedule is not loaded again.
     if (!range) return update({ from: null, to: null })
     update({ from: timeOf(slots[range.first].start), to: timeOf(slots[range.last].end) })
+  }
+
+  function chooseSlot(index: number) {
+    // The URL changes before a router transition re-renders this screen. A rapid second
+    // selection must extend the choice already in the URL instead of the previous render.
+    const current = new URLSearchParams(window.location.search)
+    if (current.get('date') !== rawDate) return
+    const range = findRange(slots, current.get('from'), current.get('to'))
+    choose(toggleSlot(slots, range && isRangeAvailable(slots, range) ? range : null, index))
   }
 
   const interval: SelectedInterval | null = selection
@@ -250,7 +259,7 @@ function CourtDetails({ courtId }: { courtId: number }) {
                   slots={slots}
                   selection={selection}
                   selectable={selectable}
-                  onToggle={(index) => choose(toggleSlot(slots, selection, index))}
+                  onToggle={chooseSlot}
                   onHeld={setHeldSlot}
                 />
               </>

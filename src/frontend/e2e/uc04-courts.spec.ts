@@ -137,6 +137,19 @@ test('the slot grid works with the keyboard only (NFR-05)', async ({ page }) => 
   await expect(slot(page, '05:00')).toBeFocused()
 })
 
+test('rapid selections keep both consecutive slots (UC-04)', async ({ page }) => {
+  await openCourt1(page)
+  await expect(slot(page, '07:00')).toContainText('Còn trống')
+  // Deliver both actions before the router has finished rendering the first URL change.
+  await page.evaluate(`{
+    const slots = document.querySelectorAll('.slot-grid .slot')
+    slots[1].click()
+    slots[2].click()
+  }`)
+  await expect(slot(page, '06:00')).toHaveAttribute('aria-pressed', 'true')
+  await expect(slot(page, '07:00')).toHaveAttribute('aria-pressed', 'true')
+})
+
 test('a past day is shown as past and another day is suggested (FR-09, UC-04 A1)', async ({ page }) => {
   await openCourt1(page)
   const url = new URL(page.url())
