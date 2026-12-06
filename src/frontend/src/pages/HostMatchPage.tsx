@@ -20,7 +20,7 @@ import { SELF_REPORTED_NOTE } from '../lib/skills'
 import { useAutoRefresh } from '../lib/useAutoRefresh'
 import { useFieldFocus } from '../lib/useFieldFocus'
 import { usePageTitle } from '../lib/usePageTitle'
-import { addImages, asSubmitted, postFieldCodes } from '../lib/validation'
+import { addImages, normalizeLineBreaks, postFieldCodes } from '../lib/validation'
 import { parsePostId, PATHS } from '../routes'
 import { ForbiddenPage } from './ForbiddenPage'
 
@@ -66,6 +66,8 @@ function HostMatch({ postId }: { postId: number }) {
   const data = useApiData(`post:${postId}`, load)
   const { reload } = data
   const [editing, setEditing] = useState(false)
+  // An edit is being sent: the Edit match modal stays open until its result is shown.
+  const [saving, setSaving] = useState(false)
   // FR-33, BR-19: the post closes at its hold deadline or start time, by server time. Paused
   // while the Edit match modal is open: a failed reload would replace the post with an error and
   // close the form with the host's changes; the server checks the edit again anyway (UC-18 E1).
@@ -175,9 +177,11 @@ function HostMatch({ postId }: { postId: number }) {
             </div>
           </div>
 
-          <Dialog open={editing} onClose={() => setEditing(false)} title="Sửa kèo" wide>
+          <Dialog open={editing} onClose={() => setEditing(false)} title="Sửa kèo" wide locked={saving}>
             <EditMatchForm
               post={post}
+              saving={saving}
+              onSavingChange={setSaving}
               onCancel={() => setEditing(false)}
               onSaved={(updated) => {
                 setSaved({ post: updated, at: Date.now() })
@@ -325,17 +329,33 @@ function CourtNotice({ post }: { post: Post }) {
   }
 }
 
+/** Two values as the server would store them: stripped, every line break as LF. */
+function sameValue(a: string, b: string): boolean {
+  return normalizeLineBreaks(a).trim() === normalizeLineBreaks(b).trim()
+}
+
 /**
  * The values that differ from the stored post: only they are sent (UC-18 step 2). Compared as
- * the server would store them (stripped; a stored description has CR LF line breaks, a textarea
- * gives LF), so retyping the same text is not a change.
+ * the server would store them, so retyping the same text is not a change.
  */
 function changedFields(values: PostFieldValues, stored: PostFieldValues): Partial<PostFieldValues> {
   const changes: Partial<PostFieldValues> = {}
   for (const field of POST_FIELDS) {
-    if (asSubmitted(values[field]).trim() !== asSubmitted(stored[field]).trim()) changes[field] = values[field]
+    if (!sameValue(values[field], stored[field])) changes[field] = values[field]
   }
   return changes
+}
+
+/**
+ * The form after the post was loaded again (a stale edit, another tab): a field the host has not
+ * changed shows the new value, a changed one keeps the host's draft.
+ */
+function followStored(values: PostFieldValues, before: PostFieldValues, after: PostFieldValues): PostFieldValues {
+  const next = { ...values }
+  for (const field of POST_FIELDS) {
+    if (sameValue(values[field], before[field])) next[field] = after[field]
+  }
+  return next
 }
 
 /**
@@ -344,6 +364,8 @@ function changedFields(values: PostFieldValues, stored: PostFieldValues): Partia
  */
 function EditMatchForm({
   post,
+  saving,
+  onSavingChange,
   onCancel,
   onSaved,
   onStale,
@@ -351,6 +373,9 @@ function EditMatchForm({
   onSessionEnded,
 }: {
   post: Post
+  /** Kept by the page, which locks the modal while an edit is sent. */
+  saving: boolean
+  onSavingChange: (saving: boolean) => void
   onCancel: () => void
   onSaved: (post: Post) => void
   onStale: () => void
@@ -359,15 +384,21 @@ function EditMatchForm({
   onSessionEnded: () => void
 }) {
   const { getToken } = useAuth()
-  const [stored] = useState(() => postFieldValues(post))
+  const [stored, setStored] = useState(() => postFieldValues(post))
   const [values, setValues] = useState<PostFieldValues>(stored)
+  // The post was loaded again: compare with, and show, its current values (adjusting state while
+  // rendering, as React recommends for state that follows a prop).
+  const latest = postFieldValues(post)
+  if (POST_FIELDS.some((field) => latest[field] !== stored[field])) {
+    setStored(latest)
+    setValues(followStored(values, stored, latest))
+  }
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [files, setFiles] = useState<File[]>([])
   const [removed, setRemoved] = useState<ReadonlySet<number>>(new Set())
   const [imageError, setImageError] = useState<string | undefined>()
   const [message, setMessage] = useState<string | null>(null)
   const [closed, setClosed] = useState(false)
-  const [saving, setSaving] = useState(false)
   const fields = useFieldFocus<PostField>()
 
   const changes = changedFields(values, stored)
@@ -402,7 +433,7 @@ function EditMatchForm({
     setErrors({})
     if (!dirty) return
 
-    setSaving(true)
+    onSavingChange(true)
     try {
       const token = await getToken()
       if (!token) {
@@ -447,7 +478,7 @@ function EditMatchForm({
       }
       setMessage(generalMessage(error))
     } finally {
-      setSaving(false)
+      onSavingChange(false)
     }
   }
 

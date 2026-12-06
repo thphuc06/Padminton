@@ -36,9 +36,8 @@ export function PostFields({
 }) {
   const id = (field: PostField) => `${idPrefix}-${field.replaceAll('_', '-')}`
   const titleLength = charCount(values.title.trim())
-  // Counted as the server counts it: a line break is sent as CR LF (two characters).
+  // Counted as the server counts it: stripped, a line break is one character.
   const descriptionCount = descriptionLength(values.description)
-  const hasLineBreaks = /[\r\n]/.test(values.description)
   const total =
     headcountCode(values.host_group_headcount) || headcountCode(values.additional_places)
       ? null
@@ -68,7 +67,7 @@ export function PostFields({
         placeholder="Lối chơi, yêu cầu mang cầu, chia tiền sân…"
         value={values.description}
         error={errors.description}
-        hint={`${descriptionCount}/${DESCRIPTION_MAX} ký tự${hasLineBreaks ? ' (mỗi lần xuống dòng tính 2 ký tự)' : ''}`}
+        hint={`${descriptionCount}/${DESCRIPTION_MAX} ký tự`}
         disabled={disabled}
         onChange={(event) => onChange('description', event.target.value)}
       />

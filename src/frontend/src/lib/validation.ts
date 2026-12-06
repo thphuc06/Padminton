@@ -76,22 +76,22 @@ export function titleCode(value: string): string | null {
 }
 
 /**
- * A multi-line value as the server receives it: multipart/form-data turns every line break into
- * CR LF (HTML form encoding), so a line break counts as two characters there.
+ * A multi-line value as the server stores it: multipart/form-data sends a line break as CR LF,
+ * and the server turns CR LF and CR into LF, so a line break is one character (FR-30).
  */
-export function asSubmitted(value: string): string {
-  return value.replace(/\r\n|\r|\n/g, '\r\n')
+export function normalizeLineBreaks(value: string): string {
+  return value.replace(/\r\n|\r/g, '\n')
 }
 
-/** Length of a description as the server counts it (stripped, line breaks as CR LF). */
+/** Length of a description as the server counts it (stripped, a line break is one character). */
 export function descriptionLength(value: string): number {
-  return charCount(asSubmitted(value).trim())
+  return charCount(normalizeLineBreaks(value).trim())
 }
 
 export function descriptionCode(value: string): string | null {
-  const description = asSubmitted(value).trim()
+  const description = normalizeLineBreaks(value).trim()
   if (charCount(description) > DESCRIPTION_MAX) return 'too_long'
-  if (hasControlCharacters(description, '\n\r\t')) return 'invalid_characters'
+  if (hasControlCharacters(description, '\n\t')) return 'invalid_characters'
   return null
 }
 
@@ -114,6 +114,15 @@ export function skillRangeCodes(low: string, high: string): { skill_min: string 
   return { skill_min: lowCode, skill_max: highCode }
 }
 
+/**
+ * N = h + a must fit a smallint too: a linked booking stores h + q with q <= a (BR-18). Reported
+ * on a, as the server does; null while h or a is itself invalid.
+ */
+export function headcountTotalCode(hostGroup: string, places: string): string | null {
+  if (headcountCode(hostGroup) || headcountCode(places)) return null
+  return Number(hostGroup) + Number(places) > HEADCOUNT_MAX ? 'total_out_of_range' : null
+}
+
 /** Every field of a post at once, as the server reports them (AC-27, UC-18 E2). */
 export function postFieldCodes(values: PostFieldValues): FieldCodes {
   const skill = skillRangeCodes(values.skill_min, values.skill_max)
@@ -123,7 +132,9 @@ export function postFieldCodes(values: PostFieldValues): FieldCodes {
     skill_min: skill.skill_min,
     skill_max: skill.skill_max,
     host_group_headcount: headcountCode(values.host_group_headcount),
-    additional_places: headcountCode(values.additional_places),
+    additional_places:
+      headcountCode(values.additional_places) ??
+      headcountTotalCode(values.host_group_headcount, values.additional_places),
   })
 }
 

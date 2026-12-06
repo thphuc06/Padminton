@@ -28,6 +28,7 @@ test('a player creates a match with an image and the court is held for it (UC-08
   page,
   request,
 }) => {
+  // TC-77
   const email = await registerPlayer(request)
   const interval = await freeInterval(request)
   await logIn(page, email)
@@ -86,6 +87,7 @@ test('a player creates a match with an image and the court is held for it (UC-08
 })
 
 test('invalid fields and files are reported before anything is sent (AC-27, NFR-03)', async ({ page, request }) => {
+  // TC-27 (title, description), TC-29 (GIF, over 5 MB), TC-30 (skill range), TC-37 (a = 0)
   const email = await registerPlayer(request)
   const interval = await freeInterval(request)
   await logIn(page, email)
@@ -107,6 +109,14 @@ test('invalid fields and files are reported before anything is sent (AC-27, NFR-
   await expect(page.getByText('Tiêu đề tối đa 100 ký tự.')).toBeVisible()
   await expect(page.getByText('Trình độ thấp nhất không được cao hơn trình độ cao nhất.')).toBeVisible()
   await expect(page.getByText('Số người cần tuyển thêm là số nguyên từ 1 trở lên.')).toBeVisible()
+  // N = h + a at most 32,767 (a linked booking stores h + q), reported on a as the API does.
+  await page.getByLabel('Nhóm của bạn').fill('32767')
+  await page.getByLabel('Cần tuyển thêm').fill('1')
+  await page.getByRole('button', { name: 'Đăng kèo và giữ sân' }).click()
+  await expect(page.getByText('Nhóm của bạn và số người cần tuyển thêm cộng lại tối đa 32.767 người.')).toBeVisible()
+  await page.getByLabel('Nhóm của bạn').fill('32766')
+  await page.getByRole('button', { name: 'Đăng kèo và giữ sân' }).click()
+  await expect(page.getByText('Nhóm của bạn và số người cần tuyển thêm cộng lại tối đa 32.767 người.')).toHaveCount(0)
 
   // NFR-03: a GIF and a file over 5,242,880 bytes are refused; a fourth image is never added.
   const files = page.locator('input[type="file"]')
@@ -126,9 +136,9 @@ test('invalid fields and files are reported before anything is sent (AC-27, NFR-
   await page.getByRole('button', { name: 'Thêm ảnh' }).click()
   expect((await chooser).isMultiple()).toBe(true)
 
-  // A line break is sent as CR LF, so it counts as two characters, as the server counts it.
-  await page.getByLabel('Mô tả (không bắt buộc)').fill(`${'x'.repeat(498)}\ny`)
-  await expect(page.getByText('501/500 ký tự (mỗi lần xuống dòng tính 2 ký tự)')).toBeVisible()
+  // TC-27: a line break is one character, as the server counts it; 501 characters are refused.
+  await page.getByLabel('Mô tả (không bắt buộc)').fill(`${'x'.repeat(499)}\ny`)
+  await expect(page.getByText('501/500 ký tự')).toBeVisible()
   await page.getByRole('button', { name: 'Đăng kèo và giữ sân' }).click()
   await expect(page.getByText('Mô tả tối đa 500 ký tự.')).toBeVisible()
 
@@ -145,10 +155,10 @@ test('the server checks the image bytes; a refused post keeps the form (NFR-03, 
   await logIn(page, email)
   await openNewMatch(page, await freeInterval(request))
 
-  // 500 characters as the server counts them, with a line break: accepted.
-  const description = `${'x'.repeat(497)}\ny`
+  // TC-28: 500 characters with a line break (sent as CR LF, counted once by the server): accepted.
+  const description = `${'x'.repeat(498)}\ny`
   await fillMatch(page, { ...FRIDAY_DOUBLES, description })
-  await expect(page.getByText('500/500 ký tự (mỗi lần xuống dòng tính 2 ký tự)')).toBeVisible()
+  await expect(page.getByText('500/500 ký tự')).toBeVisible()
   // A GIF renamed to .png passes the browser's check (type from the name), not the server's.
   await page
     .locator('input[type="file"]')
@@ -163,6 +173,8 @@ test('the server checks the image bytes; a refused post keeps the form (NFR-03, 
   await page.getByRole('button', { name: 'Đăng kèo và giữ sân' }).click()
   await expect(page).toHaveURL(/\/my-matches\/\d+$/)
   await expect(page.getByRole('heading', { name: 'Mô tả' })).toBeVisible()
+  // Stored with LF (toHaveText would ignore the difference between CR LF and LF).
+  await expect(page.locator('.match-details__description')).toHaveJSProperty('textContent', description)
 
   // Only that one post exists: the refused attempt left no post and no hold.
   await page.goto('/my-matches')
@@ -235,6 +247,7 @@ test('when another player takes the interval first, nothing is created (AC-28)',
 })
 
 test('a host with two valid holds cannot hold a third court (AC-30, BR-09)', async ({ page, request }) => {
+  // TC-55
   const email = await registerPlayer(request)
   await logIn(page, email)
   await createMatch(page, await freeInterval(request), { ...FRIDAY_DOUBLES, title: 'First match' })

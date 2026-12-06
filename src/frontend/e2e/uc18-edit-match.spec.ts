@@ -21,6 +21,7 @@ test('the host edits a match; the court, time and hold deadline never change (UC
   page,
   request,
 }) => {
+  // TC-88
   const email = await registerPlayer(request)
   await logIn(page, email)
   const interval = await freeInterval(request)
@@ -37,7 +38,7 @@ test('the host edits a match; the court, time and hold deadline never change (UC
   await page.getByRole('button', { name: 'Sửa kèo' }).click()
   let dialog = page.getByRole('dialog', { name: 'Sửa kèo' })
   await expect(dialog.getByRole('button', { name: 'Lưu thay đổi' })).toBeDisabled() // nothing changed yet
-  // The stored description has CR LF line breaks; typing the same text again is not a change.
+  // Typing the same text again (with its line break) is not a change.
   await dialog.getByLabel('Mô tả (không bắt buộc)').fill(FRIDAY_DOUBLES.description ?? '')
   await expect(dialog.getByRole('button', { name: 'Lưu thay đổi' })).toBeDisabled()
   await dialog.getByLabel('Tiêu đề').fill('Not saved')
@@ -125,26 +126,79 @@ test('an edit made stale by another tab is explained and can be saved again', as
   await dialog.getByLabel('Tiêu đề').fill('Edited in tab 1')
   await dialog.getByRole('button', { name: 'Xoá ảnh 1 đã đăng' }).click()
 
-  // Tab 2 (same session) removes the same image first.
+  // Tab 2 (same session) removes the same image first and changes the description.
   const other = await page.context().newPage()
   await other.goto(path)
   await other.getByRole('button', { name: 'Sửa kèo' }).click()
   const otherDialog = other.getByRole('dialog', { name: 'Sửa kèo' })
   await otherDialog.getByRole('button', { name: 'Xoá ảnh 1 đã đăng' }).click()
+  await otherDialog.getByLabel('Mô tả (không bắt buộc)').fill('Changed in tab 2')
   await otherDialog.getByRole('button', { name: 'Lưu thay đổi' }).click()
   await expect(other.getByText('Đã lưu thay đổi của kèo.')).toBeVisible()
   await other.close()
 
-  // Tab 1 is told, its images are loaded again, and its title change is kept and saved.
+  // Tab 1 is told and the post is loaded again: the images and the description it did not touch
+  // show the current values, its title change is kept, and only that change is saved.
   await dialog.getByRole('button', { name: 'Lưu thay đổi' }).click()
   await expect(dialog.getByText(/Ảnh cần xoá không còn trong kèo/)).toBeVisible()
   await expect(dialog.getByRole('img', { name: 'Ảnh 1 đã đăng' })).toHaveCount(0) // reloaded
   await expect(dialog.getByText('0/3 ảnh')).toBeVisible()
+  await expect(dialog.getByLabel('Mô tả (không bắt buộc)')).toHaveValue('Changed in tab 2')
   await expect(dialog.getByLabel('Tiêu đề')).toHaveValue('Edited in tab 1')
   await dialog.getByRole('button', { name: 'Lưu thay đổi' }).click()
   await expect(dialog).toBeHidden()
   await expect(page.getByRole('heading', { name: 'Edited in tab 1', level: 1 })).toBeVisible()
+  await expect(page.locator('.match-details__description')).toHaveText('Changed in tab 2')
   await expect(page.getByRole('heading', { name: 'Ảnh' })).toHaveCount(0)
+})
+
+test('the Edit match modal stays open while an edit is sent, and keeps the form if it fails', async ({
+  page,
+  request,
+}) => {
+  const email = await registerPlayer(request)
+  await logIn(page, email)
+  await createMatch(page, await freeInterval(request))
+
+  await page.getByRole('button', { name: 'Sửa kèo' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Sửa kèo' })
+  await dialog.getByLabel('Tiêu đề').fill('Saved slowly')
+
+  // The edit is held back until the test lets it fail, as a lost connection would.
+  let release: () => void = () => {}
+  const released = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(/\/posts\/\d+$/, async (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback()
+    await released
+    await route.abort('failed')
+  })
+
+  await dialog.getByRole('button', { name: 'Lưu thay đổi' }).click()
+  await expect(dialog.getByRole('button', { name: 'Đang lưu…' })).toBeDisabled()
+  // Escape (twice: a browser may force the second one), the backdrop and "Đóng" keep it open.
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await page.mouse.click(5, 5)
+  await expect(dialog.getByRole('button', { name: 'Đóng' })).toBeDisabled()
+  await expect(dialog.getByRole('button', { name: 'Hủy' })).toBeDisabled()
+  await expect(dialog).toBeVisible()
+
+  release()
+  await expect(dialog.getByText('Không kết nối được máy chủ. Vui lòng kiểm tra mạng và thử lại.')).toBeVisible()
+  await expect(dialog.getByLabel('Tiêu đề')).toHaveValue('Saved slowly') // nothing typed is lost
+  await expect(dialog.getByRole('button', { name: 'Đóng' })).toBeEnabled()
+
+  // Once the request is over, the modal closes again as usual, and the next save goes through.
+  await page.unroute(/\/posts\/\d+$/)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await page.getByRole('button', { name: 'Sửa kèo' }).click()
+  await dialog.getByLabel('Tiêu đề').fill('Saved slowly')
+  await dialog.getByRole('button', { name: 'Lưu thay đổi' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole('heading', { name: 'Saved slowly', level: 1 })).toBeVisible()
 })
 
 test('only the host manages a match (NFR-11); a guest logs in and comes back', async ({ page, request }) => {

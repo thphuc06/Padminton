@@ -1314,8 +1314,13 @@ a {
   cursor: pointer;
 }
 
-.dialog__close:hover {
+.dialog__close:hover:not(:disabled) {
   background: var(--color-page);
+}
+
+.dialog__close:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
 .dialog__actions {

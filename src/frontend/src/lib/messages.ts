@@ -61,6 +61,7 @@ const FIELD_MESSAGES: Record<string, Record<string, string>> = {
     out_of_range: 'Số người cần tuyển thêm là số nguyên từ 1 trở lên.',
     int_parsing: 'Số người cần tuyển thêm là số nguyên từ 1 trở lên.',
     below_approved: 'Số người cần tuyển không được ít hơn số người đã được duyệt.',
+    total_out_of_range: 'Nhóm của bạn và số người cần tuyển thêm cộng lại tối đa 32.767 người.',
   },
   images: {
     too_many: 'Mỗi kèo có tối đa 3 ảnh.',
