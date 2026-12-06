@@ -7,8 +7,6 @@ The claims are on a day in the past. The API never creates a claim that starts i
 never overlap these intervals and make a test fail.
 """
 
-import threading
-import time
 from collections.abc import Iterator
 from datetime import datetime
 from typing import Annotated
@@ -33,6 +31,7 @@ from app.repositories.unit_of_work import LockOrderError, UnitOfWork
 from app.repositories.venue import SqlCourtRepository, SqlVenueRepository
 from app.services.claim_service import ClaimService
 from app.services.ports import ClaimOverlap
+from tests.integration.concurrency import race
 from tests.integration.conftest import court_id, create_player
 
 pytestmark = pytest.mark.db
@@ -375,55 +374,16 @@ def test_two_concurrent_claims_on_one_interval_give_exactly_one_winner(
     with db_engine.connect() as setup:
         court = court_id(setup, "Court 4")
 
-    outcome: dict[str, object] = {}
-    second_pid: list[int] = []
-    pid_known = threading.Event()
+    result = race(
+        db_engine,
+        lambda c: SqlClaimRepository(c).insert(new_claim(court, first_owner, start, end)),
+        # Waits for the first transaction's uncommitted row, then sees it committed.
+        lambda c: SqlClaimRepository(c).insert(new_claim(court, second_owner, at(20, day=20), end)),
+    )
 
-    def second_request() -> None:
-        with db_engine.begin() as connection:
-            second_pid.append(connection.execute(text("select pg_backend_pid()")).scalar_one())
-            pid_known.set()
-            try:
-                # Waits for the first transaction's uncommitted row, then sees it committed.
-                SqlClaimRepository(connection).insert(
-                    new_claim(court, second_owner, at(20, day=20), end)
-                )
-                outcome["second"] = "inserted"
-            except ClaimOverlap:
-                outcome["second"] = "overlap"
-
-    def waits_for_a_lock(pid: int) -> bool:
-        """Poll pg_stat_activity until the backend waits on a lock (up to 10 s)."""
-        deadline = time.monotonic() + 10
-        with db_engine.connect() as monitor:
-            while time.monotonic() < deadline:
-                event = monitor.execute(
-                    text("select wait_event_type from pg_stat_activity where pid = :pid"),
-                    {"pid": pid},
-                ).scalar_one_or_none()
-                if event == "Lock":
-                    return True
-                monitor.rollback()  # a fresh snapshot of pg_stat_activity on the next read
-                time.sleep(0.05)
-        return False
-
-    worker = threading.Thread(target=second_request)
-    waited = False
-    try:
-        with db_engine.begin() as first:
-            winner = SqlClaimRepository(first).insert(new_claim(court, first_owner, start, end))
-            worker.start()
-            if pid_known.wait(timeout=10):
-                # The competing insert really is concurrent: it waits for the first commit.
-                waited = waits_for_a_lock(second_pid[0])
-    finally:
-        # Whatever happened above, the second transaction ends before the fixture cleans up.
-        if worker.ident is not None:
-            worker.join(timeout=10)
-
-    assert waited, "the second insert never waited for the first transaction"
-    assert not worker.is_alive()
-    assert outcome == {"second": "overlap"}
+    assert result.waited, f"the second insert never waited for the first one: {result.trace}"
+    assert result.outcome == ClaimOverlap.__name__
+    winner = result.first
     with db_engine.connect() as check:
         rows = check.execute(
             text(

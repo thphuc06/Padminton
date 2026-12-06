@@ -5,6 +5,7 @@ Repositories and adapters implement them; unit tests replace them with in-memory
 """
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, Protocol
 from uuid import UUID
@@ -12,6 +13,7 @@ from uuid import UUID
 from app.domain.account import AccountProfile, Registration
 from app.domain.claims import NewClaim
 from app.domain.enums import Role, SkillLevel
+from app.domain.recruitment import PostDetails, PostRecord, SkillRange
 from app.domain.schedule import CourtOccupancy
 from app.domain.venue import Court, VenueConfig
 
@@ -133,4 +135,66 @@ class UnitOfWork(Protocol):
 
     def lock_post(self, post_id: int) -> bool:
         """Lock one recruitment post; False when it does not exist."""
+        ...
+
+
+# --- Recruitment posts (F06) ----------------------------------------------------------------
+
+
+class ImageStoreError(Exception):
+    """The file storage could not save or delete an object (network or server error)."""
+
+
+class ImageStore(Protocol):
+    """Objects of the post-images bucket (Supabase Storage, PA3 ImageStore)."""
+
+    def upload(self, path: str, data: bytes, content_type: str) -> None:
+        """Store a new object; never overwrites. Raises ImageStoreError."""
+        ...
+
+    def delete(self, paths: Sequence[str]) -> None:
+        """Remove objects; missing ones are ignored. Raises ImageStoreError."""
+        ...
+
+
+@dataclass(frozen=True)
+class NewPostImage:
+    position: int
+    path: str
+    content_type: str
+    size_bytes: int
+
+
+class PostRepository(Protocol):
+    def insert_post(self, claim_id: int, details: PostDetails, created_at: datetime) -> int:
+        """Save a post for its hold claim with q = 0 and return its id."""
+        ...
+
+    def insert_images(
+        self, post_id: int, images: Sequence[NewPostImage], created_at: datetime
+    ) -> None: ...
+
+    def get(self, post_id: int) -> PostRecord | None:
+        """The post with its claim, court, host name, images and linked booking headcount."""
+        ...
+
+    def list_by_host(self, host_id: UUID) -> list[PostRecord]:
+        """Every post of this host, latest session first."""
+        ...
+
+    def update_details(self, post_id: int, details: PostDetails, updated_at: datetime) -> None: ...
+
+    def delete_images(self, post_id: int, image_ids: Sequence[int]) -> list[str]:
+        """Delete these image rows of the post and return their storage paths."""
+        ...
+
+    def invalidate_pending(
+        self, post_id: int, decided_at: datetime, outside: SkillRange | None
+    ) -> int:
+        """Pending requests -> Invalid: those whose skill snapshot or group range falls outside
+        `outside` (BR-22), or every Pending request when `outside` is None (FR-46)."""
+        ...
+
+    def raise_booking_headcount(self, claim_id: int, headcount: int) -> None:
+        """Set the linked booking's headcount to at least this value (BR-18)."""
         ...

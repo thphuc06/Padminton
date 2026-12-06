@@ -38,6 +38,15 @@ class ClaimStatus(StrEnum):
     CANCELED = "canceled"
 
 
+class JoinRequestStatus(StrEnum):
+    """join_requests.status (SRS Table 5.3b): Pending until decided or invalidated."""
+
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    INVALID = "invalid"
+
+
 class SkillLevel(IntEnum):
     """Self-reported skill scale of BR-13, lowest to highest (user_profiles.skill_level)."""
 

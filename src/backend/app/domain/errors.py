@@ -67,6 +67,30 @@ class IntervalTaken(Conflict):
         super().__init__(message)
 
 
+class HoldLimitReached(Conflict):
+    """The host already has L valid recruitment holds (BR-09, FR-34; HTTP 409)."""
+
+    code = "hold_limit_reached"
+
+
+class PostNotEditable(Conflict):
+    """The post is Closed, its hold expired or play has started (BR-22, UC-18 E1; HTTP 409)."""
+
+    code = "post_not_editable"
+
+
+class ImageTooLarge(DomainError):
+    """An image is larger than 5,242,880 bytes (BR-17, NFR-03; HTTP 413)."""
+
+    code = "image_too_large"
+
+
+class UnsupportedImageType(DomainError):
+    """An image is not a JPG or PNG file (BR-17, NFR-03; HTTP 415)."""
+
+    code = "unsupported_image_type"
+
+
 class SaveFailed(DomainError):
     """The change could not be saved; nothing was changed (HTTP 500, e.g. UC-01 E2)."""
 

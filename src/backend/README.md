@@ -36,6 +36,10 @@ Coverage is measured on `app/services` and `app/domain` (≥ 70% lines, NFR-13);
   | `NotFound` | 404 | `not_found` |
   | `Conflict` | 409 | `conflict` |
   | `IntervalTaken`: another valid claim covers the interval (BR-04, NFR-08) | 409 | `interval_taken` |
+  | `HoldLimitReached`: the host already has L valid holds (BR-09) | 409 | `hold_limit_reached` |
+  | `PostNotEditable`: the post is Closed, its hold expired or play started (BR-22) | 409 | `post_not_editable` |
+  | `ImageTooLarge`: an image over 5,242,880 bytes (NFR-03) | 413 | `image_too_large` |
+  | `UnsupportedImageType`: not a JPG or PNG file (NFR-03) | 415 | `unsupported_image_type` |
   | `InvalidInput` and malformed requests | 422 | `invalid_input` |
   | `SaveFailed` | 500 | `save_failed` |
   | any unexpected exception (logged with its traceback) | 500 | `internal_error` |
@@ -78,7 +82,21 @@ claim_id = claims.place(NewClaim(...), now)
 | GET | `/courts` | public | FR-07 (courts and their status) |
 | GET | `/courts/{court_id}` | public | FR-07 (one court; `404` if unknown) |
 | GET | `/schedule?date=&court_id=` | public | UC-04, FR-08–FR-09 (one label per slot; `date` defaults to today in Asia/Ho_Chi_Minh, `court_id` to every court) |
+| POST | `/posts` | player | UC-08 (multipart; creates the post and its hold together; `201`) |
+| GET | `/holds/preview?court_id=&start=&end=` | player | M-03 (hold deadline and price the post would get now; writes nothing) |
+| GET | `/posts/{post_id}` | public | FR-32 (a token is optional: `is_host` is true for the host) |
+| PATCH | `/posts/{post_id}` | host | UC-18 (multipart; only the fields sent change) |
+| GET | `/me/posts` | player | M-05 (the posts the player hosts, latest session first) |
 
 Slot labels: `booked` > `held` (`held_kind`: `recruitment_hold` or `soft_lock`) > `unavailable` (`unavailable_reason`: `past` or `suspended`) > `available`. A hold or soft lock stops blocking at `expires_at` by server time, with no background job (ADR-004). The schedule never returns who holds a slot (BR-16, NFR-15).
+
+### Recruitment posts (F06)
+
+- **Form fields.** `POST /posts`: `court_id`, `start`, `end` (ISO 8601 with offset, as `GET /schedule` returns them), `title`, `description`, `skill_min`, `skill_max` (1–5), `host_group_headcount` (h), `additional_places` (a) and up to three `images`. `PATCH /posts/{post_id}`: any of the post fields, new `images` and `remove_image_ids`; a field sent empty counts as sent (an empty `description` removes it, an empty `title` is `required`). `court_id`, `start` and `end` are refused with `422 extra_forbidden`: the court, time and hold deadline never change (BR-22). Both take `multipart/form-data` (or `application/x-www-form-urlencoded` without images); any other body, e.g. JSON, is `422 body: form_data_required`. A title has no control characters, a description only line breaks and tabs (`invalid_characters`). A description line break counts as one character whether it is sent as CR LF, CR or LF, and is stored as LF (FR-30). h + a is at most 32,767 (`additional_places: total_out_of_range`), so the headcount h + q of a linked booking always fits its `smallint` (BR-18).
+- **Hold.** `hold_expires_at = min(created + 48 h, start − 6 h)` and must leave at least 30 minutes (`422 start: hold_window_too_short`, BR-07). A host has at most 2 valid holds (`409 hold_limit_reached`, BR-09). Editing never moves the deadline.
+- **Statuses**, derived on every read by server time (BR-19): `court_status` is `held`, `court_secured` (after F09), `hold_expired` or `court_canceled`; `recruitment_status` is `closed` when the court status is `hold_expired`/`court_canceled` or play has started, otherwise `full` when `remaining = 0`, otherwise `recruiting`. `planned_total = h + a`, `remaining = a − q`.
+- **Edits** (BR-22): only by the host, while the post is `recruiting` or `full`; `a ≥ q`. A new skill range turns Pending requests outside it into Invalid; `remaining = 0` turns every Pending request into Invalid (FR-46); with a linked booking, its headcount becomes `max(p, h + q)` (BR-18).
+- **Images** (BR-17, NFR-03): JPG or PNG recognised by their bytes, at most 5,242,880 bytes each and three per post, checked before anything is written (`413`, `415`, `422 images: too_many`). They are stored only after every other check passed, at `posts/<random>.jpg|png` in the public `post-images` bucket; if a later step of the service fails, the uploaded objects are deleted again. An object that cannot be deleted stays in the bucket unreferenced and its path is logged as a warning (`purge` only removes objects that a post refers to; the local `reset` empties the bucket). Responses give the object `path`; the web client builds `<VITE_SUPABASE_URL>/storage/v1/object/public/post-images/<path>` (the API may reach Supabase through another host name, e.g. inside Docker). Removed images are deleted from storage after the edit commits.
+- **Privacy** (BR-16, NFR-15): a post shows the host's display name only, never a phone number, an e-mail or an account id.
 
 The full contract is the OpenAPI document at `/docs` (PA3 DG-07).
