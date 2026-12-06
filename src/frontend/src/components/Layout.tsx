@@ -6,20 +6,23 @@ import { PATHS } from '../routes'
 import { AccountMenu } from './AccountMenu'
 import { CourtIcon } from './Icons'
 
-/** `within`: deeper pages that belong to this item (e.g. G-02 and P-03 under "Sân"). */
+/**
+ * `within`: deeper pages that belong to this item (G-02, P-03 and M-03 under "Sân", because they
+ * are opened from a court; M-04 under "Kèo của tôi").
+ */
 type NavItem = { to: string; label: string; end?: boolean; within?: string[] }
 
 const WAKING_BANNER_DELAY_S = 2
 
 const PUBLIC_NAV: NavItem[] = [
-  { to: PATHS.home, label: 'Sân', end: true, within: ['/courts/', '/bookings/'] },
-  { to: PATHS.matches, label: 'Kèo' },
+  { to: PATHS.home, label: 'Sân', end: true, within: ['/courts/', '/bookings/', PATHS.newMatch] },
+  { to: PATHS.matches, label: 'Kèo', end: true },
 ]
 
 const PLAYER_NAV: NavItem[] = [
   ...PUBLIC_NAV,
   { to: PATHS.myBookings, label: 'Lịch đặt của tôi' },
-  { to: PATHS.myMatches, label: 'Kèo của tôi' },
+  { to: PATHS.myMatches, label: 'Kèo của tôi', end: true, within: [`${PATHS.myMatches}/`] },
 ]
 
 const ADMIN_NAV: NavItem[] = [

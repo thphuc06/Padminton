@@ -29,6 +29,63 @@ const FIELD_MESSAGES: Record<string, Record<string, string>> = {
     required: 'Vui lòng chọn trình độ.',
     out_of_range: 'Vui lòng chọn một mức trình độ từ 1 đến 5.',
   },
+
+  // F06 recruitment posts (M-03, M-04): codes of src/backend/README.md, "Recruitment posts".
+  title: {
+    required: 'Vui lòng nhập tiêu đề (1–100 ký tự).',
+    too_long: 'Tiêu đề tối đa 100 ký tự.',
+    invalid_characters: 'Tiêu đề chỉ gồm một dòng chữ, không chứa ký tự điều khiển.',
+  },
+  description: {
+    too_long: 'Mô tả tối đa 500 ký tự.',
+    invalid_characters: 'Mô tả chỉ được xuống dòng, không chứa ký tự điều khiển khác.',
+  },
+  skill_min: {
+    required: 'Vui lòng chọn trình độ thấp nhất.',
+    out_of_range: 'Vui lòng chọn một mức trình độ từ 1 đến 5.',
+    int_parsing: 'Vui lòng chọn một mức trình độ từ 1 đến 5.',
+    above_skill_max: 'Trình độ thấp nhất không được cao hơn trình độ cao nhất.',
+  },
+  skill_max: {
+    required: 'Vui lòng chọn trình độ cao nhất.',
+    out_of_range: 'Vui lòng chọn một mức trình độ từ 1 đến 5.',
+    int_parsing: 'Vui lòng chọn một mức trình độ từ 1 đến 5.',
+  },
+  host_group_headcount: {
+    required: 'Vui lòng nhập số người trong nhóm của bạn (ít nhất 1, gồm cả bạn).',
+    out_of_range: 'Số người trong nhóm là số nguyên từ 1 trở lên, gồm cả bạn.',
+    int_parsing: 'Số người trong nhóm là số nguyên từ 1 trở lên, gồm cả bạn.',
+  },
+  additional_places: {
+    required: 'Vui lòng nhập số người cần tuyển thêm (ít nhất 1).',
+    out_of_range: 'Số người cần tuyển thêm là số nguyên từ 1 trở lên.',
+    int_parsing: 'Số người cần tuyển thêm là số nguyên từ 1 trở lên.',
+    below_approved: 'Số người cần tuyển không được ít hơn số người đã được duyệt.',
+    total_out_of_range: 'Nhóm của bạn và số người cần tuyển thêm cộng lại tối đa 32.767 người.',
+  },
+  images: {
+    too_many: 'Mỗi kèo có tối đa 3 ảnh.',
+    image_too_large: 'Mỗi ảnh tối đa 5 MB.',
+    unsupported_image_type: 'Chỉ nhận ảnh JPG hoặc PNG.',
+  },
+  remove_image_ids: {
+    not_found: 'Ảnh cần xoá không còn trong kèo. Ảnh của kèo vừa được tải lại, vui lòng kiểm tra rồi lưu lại.',
+  },
+  // The interval chosen on G-02 (UC-14, BR-07): shown above the form, with a link to choose again.
+  court_id: {
+    not_found: 'Sân này không tồn tại.',
+    court_suspended: 'Sân đang tạm ngưng nhận lịch mới.',
+  },
+  start: {
+    in_past: 'Khung giờ này đã qua.',
+    not_whole_slots: 'Khung giờ phải gồm các khung 60 phút trọn vẹn.',
+    outside_operating_hours: 'Khung giờ nằm ngoài giờ mở cửa.',
+    hold_window_too_short:
+      'Cần tạo kèo trước giờ chơi ít nhất 6 giờ 30 phút, để sân được giữ tạm tối thiểu 30 phút trước hạn hủy.',
+  },
+  end: {
+    not_after_start: 'Giờ kết thúc phải sau giờ bắt đầu.',
+  },
 }
 
 export function fieldMessage(field: string, code: string): string {
@@ -60,6 +117,19 @@ export function generalMessage(error: unknown): string {
       return 'Bạn không có quyền thực hiện thao tác này.'
     case 'invalid_input':
       return 'Vui lòng kiểm tra lại các ô được đánh dấu.'
+    // F06 recruitment posts
+    case 'interval_taken':
+      return 'Khung giờ này vừa được người khác giữ hoặc đặt. Vui lòng chọn khung giờ khác.'
+    case 'hold_limit_reached':
+      return 'Bạn đã giữ tạm số sân tối đa cho các kèo. Hãy chờ một kèo được đặt sân hoặc hết hạn giữ sân.'
+    case 'post_not_editable':
+      return 'Kèo đã đóng (hết hạn giữ sân, sân bị hủy hoặc đã đến giờ chơi) nên không thể sửa nữa.'
+    case 'image_too_large':
+      return 'Mỗi ảnh tối đa 5 MB.'
+    case 'unsupported_image_type':
+      return 'Chỉ nhận ảnh JPG hoặc PNG.'
+    case 'not_found':
+      return 'Không tìm thấy dữ liệu này. Có thể nó đã bị xoá.'
     default:
       return 'Không lưu được thay đổi. Vui lòng thử lại.'
   }

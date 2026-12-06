@@ -19,6 +19,7 @@ export class ApiError extends Error {
 
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
+  /** A JSON body, or FormData for multipart requests (F06 posts with images). */
   body?: unknown
   token?: string | null
   signal?: AbortSignal
@@ -30,7 +31,13 @@ type RequestOptions = {
  */
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = {}
-  if (options.body !== undefined) headers['Content-Type'] = 'application/json'
+  let body: BodyInit | undefined
+  if (options.body instanceof FormData) {
+    body = options.body // the browser sets multipart/form-data with its boundary
+  } else if (options.body !== undefined) {
+    body = JSON.stringify(options.body)
+    headers['Content-Type'] = 'application/json'
+  }
   if (options.token) headers.Authorization = `Bearer ${options.token}`
 
   let response: Response
@@ -38,7 +45,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     response = await fetch(`${config.apiBaseUrl}${path}`, {
       method: options.method ?? 'GET',
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body,
       signal: options.signal,
     })
   } catch (error) {
