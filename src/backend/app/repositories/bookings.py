@@ -7,7 +7,7 @@ from psycopg.errors import UniqueViolation
 from sqlalchemy import Connection, Row, text
 from sqlalchemy.exc import IntegrityError
 
-from app.domain.booking import Booking, LockOperation, SoftLock
+from app.domain.booking import Booking, BookingSource, LockOperation, SoftLock
 from app.domain.enums import ClaimKind, ClaimStatus
 from app.domain.interval import CourtInterval
 from app.services.ports import BookingAttemptExists
@@ -23,11 +23,15 @@ where s.operation_id = :operation_id
 _BOOKINGS = """
 select b.claim_id, c.court_id, courts.name as court_name, lower(c.period) as start_at,
        upper(c.period) as end_at, b.headcount, b.total_price, c.status,
-       exists (select 1 from public.recruitment_posts p where p.claim_id = c.id)
-           as from_recruitment
+       c.owner_id, b.source, b.confirmed_at, b.canceled_at, b.canceled_by, p.id as post_id,
+       b.customer_name, b.customer_contact, owner.display_name as entered_by_name,
+       canceler.display_name as canceled_by_name
 from public.bookings b
 join public.court_claims c on c.id = b.claim_id
 join public.courts on courts.id = c.court_id
+join public.user_profiles owner on owner.id = c.owner_id
+left join public.user_profiles canceler on canceler.id = b.canceled_by
+left join public.recruitment_posts p on p.claim_id = c.id
 """
 
 
@@ -41,7 +45,16 @@ def _booking(row: Row) -> Booking:
         row.headcount,
         row.total_price,
         ClaimStatus(row.status),
-        row.from_recruitment,
+        row.owner_id,
+        BookingSource(row.source),
+        row.confirmed_at,
+        row.canceled_at,
+        row.canceled_by,
+        row.post_id,
+        row.customer_name,
+        row.customer_contact,
+        row.entered_by_name,
+        row.canceled_by_name,
     )
 
 
@@ -106,3 +119,28 @@ class SqlBookingRepository:
             " order by lower(c.period), c.id"
         )
         return [_booking(row) for row in self._connection.execute(query, {"owner": owner_id})]
+
+    def list_external(self, start: datetime, end: datetime) -> list[Booking]:
+        query = text(
+            _BOOKINGS + " where b.source <> 'web' and lower(c.period) between :start and :end"
+            " order by c.court_id, lower(c.period), c.id"
+        )
+        return [
+            _booking(row) for row in self._connection.execute(query, {"start": start, "end": end})
+        ]
+
+    def get_booking(self, booking_id: int) -> Booking | None:
+        row = self._connection.execute(
+            text(_BOOKINGS + " where c.id = :id"), {"id": booking_id}
+        ).one_or_none()
+        return _booking(row) if row is not None else None
+
+    def cancel(self, booking_id: int, canceled_by: UUID, now: datetime) -> None:
+        values = {"id": booking_id, "actor": canceled_by, "now": now}
+        self._connection.execute(
+            text(
+                "update public.bookings set canceled_by = :actor, canceled_at = :now"
+                " where claim_id = :id"
+            ),
+            values,
+        )

@@ -1,7 +1,7 @@
 """Values used by the booking service (PA3 Sections 4 and 5)."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 from uuid import UUID
 
@@ -11,6 +11,13 @@ from app.domain.pricing import Quote
 
 # PA3 stores bookings.headcount as PostgreSQL smallint.
 MAX_HEADCOUNT = 32767
+
+
+class BookingSource(StrEnum):
+    WEB = "web"
+    TELEPHONE = "telephone"
+    COUNTER = "counter"
+    OTHER = "other"
 
 
 class LockOperation(StrEnum):
@@ -50,4 +57,16 @@ class Booking:
     headcount: int
     total_price: int
     status: ClaimStatus
-    from_recruitment: bool
+    owner_id: UUID
+    source: BookingSource
+    confirmed_at: datetime
+    canceled_at: datetime | None
+    canceled_by: UUID | None
+    post_id: int | None
+    customer_name: str | None
+    customer_contact: str | None
+    entered_by_name: str
+    canceled_by_name: str | None
+
+    def can_cancel(self, now: datetime, cutoff: timedelta) -> bool:
+        return self.status is ClaimStatus.ACTIVE and now <= self.start - cutoff

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 
-import { bookingCode, fetchMyBookings } from '../api/bookings'
+import { bookingCode, fetchMyBookings, type Booking } from '../api/bookings'
 import { useApiData } from '../api/useApiData'
 import { useAuth } from '../auth/context'
+import { BookingCancellationDialog } from '../components/BookingCancellationDialog'
 import { LoadError } from '../components/LoadError'
 import { LoadingState } from '../components/LoadingState'
 import { CheckCircleIcon, BanIcon, LockIcon } from '../components/Icons'
@@ -25,14 +26,23 @@ export function MyBookingsPage() {
     }
   }, [location, navigate])
   const [past, setPast] = useState(false)
+  const [selected, setSelected] = useState<Booking | null>(null)
+  const [canceled, setCanceled] = useState<Booking | null>(null)
   const { data, error, loading, reload } = useApiData(profile?.id ?? '', async (signal) =>
     fetchMyBookings(await getToken(), signal),
   )
   const now = Date.parse(data?.server_time ?? '')
-  const bookings = data?.bookings ?? []
+  const bookings = (data?.bookings ?? []).map((item) => item.id === canceled?.id ? canceled : item)
   const upcoming = bookings.filter((item) => item.status === 'confirmed' && Date.parse(item.end) > now)
   const visible = past ? bookings.filter((item) => item.status === 'canceled' || Date.parse(item.end) <= now) : upcoming
-  const confirmed = bookings.find((item) => item.id === confirmedId)
+  const confirmed = bookings.find((item) => item.id === confirmedId && item.status === 'confirmed')
+
+  function onCanceled(booking: Booking) {
+    setSelected(null)
+    setCanceled(booking)
+    setPast(true)
+    reload()
+  }
   return (
     <section>
       <h1 className="page__title page__title--tight">Lịch đặt của tôi</h1>
@@ -41,7 +51,14 @@ export function MyBookingsPage() {
       {error ? <LoadError error={error} what="lịch đặt" onRetry={reload} /> : null}
       {data && (
         <>
-          {confirmed && (
+          {canceled && (
+            <p className="booking-notice booking-notice--success" role="status">
+              <CheckCircleIcon className="inline-icon" />
+              Đã hủy lịch đặt {bookingCode(canceled.id)}.
+              {canceled.from_recruitment && ' Trạng thái sân của kèo đã chuyển thành Đã hủy sân.'}
+            </p>
+          )}
+          {confirmed && !canceled && (
             <p className="booking-notice booking-notice--success" role="status">
               <CheckCircleIcon className="inline-icon" />
               Đặt sân thành công: {bookingCode(confirmed.id)} · {confirmed.court_name}, {dateLabel(venueDateOf(confirmed.start))}, {timeOf(confirmed.start)}–{timeOf(confirmed.end)}.
@@ -55,7 +72,7 @@ export function MyBookingsPage() {
             <div className="booking-table-wrap">
               <table className="booking-table" aria-label="Danh sách lịch đặt" role="table">
                 <thead><tr role="row">
-                  {['Mã đặt sân', 'Sân', 'Ngày & giờ', 'Giá', 'Số người', 'Hình thức', 'Trạng thái'].map((label) =>
+                  {['Mã đặt sân', 'Sân', 'Ngày & giờ', 'Giá', 'Số người', 'Hình thức', 'Trạng thái', 'Thao tác'].map((label) =>
                     <th key={label} scope="col" role="columnheader">{label}</th>,
                   )}
                 </tr></thead>
@@ -73,6 +90,17 @@ export function MyBookingsPage() {
                           {item.status === 'canceled' ? <><BanIcon className="badge__icon" /> Đã hủy</> : <><LockIcon className="badge__icon" /> Đã xác nhận</>}
                         </span>
                       </td>
+                      <td role="cell" data-label="Thao tác">
+                        {!past && item.status === 'confirmed' ? (
+                          <button
+                            type="button" className="link-button"
+                            aria-label={'Hủy lịch đặt ' + bookingCode(item.id)}
+                            onClick={() => setSelected(item)}
+                          >
+                            Hủy
+                          </button>
+                        ) : '—'}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -85,6 +113,13 @@ export function MyBookingsPage() {
             </div>
           )}
         </>
+      )}
+      {selected && (
+        <BookingCancellationDialog
+          booking={selected}
+          onClose={() => setSelected(null)}
+          onCanceled={onCanceled}
+        />
       )}
     </section>
   )

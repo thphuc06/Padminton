@@ -9,16 +9,18 @@ export function DateField({
   id,
   value,
   today,
+  allowPast = false,
   onChange,
 }: {
   id: string
   value: string
   /** Earliest date offered by the picker and the buttons (today at the venue). */
   today: string
+  allowPast?: boolean
   onChange: (date: string) => void
 }) {
   const hintId = `${id}-hint`
-  const atStart = value <= today
+  const atStart = !allowPast && value <= today
   return (
     <div className="field date-field">
       <label htmlFor={id} className="field__label">
@@ -39,7 +41,7 @@ export function DateField({
           type="date"
           className="input"
           value={value}
-          min={today}
+          min={allowPast ? undefined : today}
           aria-describedby={hintId}
           onChange={(event) => {
             if (isIsoDate(event.target.value)) onChange(event.target.value)

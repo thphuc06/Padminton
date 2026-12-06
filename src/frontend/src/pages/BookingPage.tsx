@@ -132,7 +132,7 @@ function BookingForm({ quote, loadedAt, operationId, interval, back }: {
 
   const count = Number(headcount)
   const valid = /^\d+$/.test(headcount) && count >= 1 && count <= MAX_HEADCOUNT
-  const deadlinePassed = Date.parse(quote.cancellation_deadline) <= Date.parse(quote.server_time) + elapsed
+  const deadlinePassed = Date.parse(quote.cancellation_deadline) < Date.parse(quote.server_time) + elapsed
   const minutes = String(Math.floor(remaining / 60)).padStart(2, '0')
   const seconds = String(remaining % 60).padStart(2, '0')
 
@@ -208,7 +208,7 @@ function BookingForm({ quote, loadedAt, operationId, interval, back }: {
           <InfoIcon className="inline-icon" />
           {deadlinePassed
             ? 'Khung giờ này đã qua hạn hủy trên web.'
-            : 'Bạn có thể hủy trước ' + timeOf(quote.cancellation_deadline) + ', ' + longDateLabel(venueDateOf(quote.cancellation_deadline)) + ' (6 giờ trước giờ chơi).'}
+            : 'Bạn có thể hủy đến ' + timeOf(quote.cancellation_deadline) + ', ' + longDateLabel(venueDateOf(quote.cancellation_deadline)) + ' (6 giờ trước giờ chơi).'}
         </p>
         {releaseError && <p role="alert">Chưa thể nhả khung giờ. Vui lòng thử Quay lại lần nữa.</p>}
         {!remaining && <p className="booking-notice booking-notice--warning" role="alert">{EXPIRED}</p>}

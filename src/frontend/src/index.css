@@ -2075,3 +2075,47 @@ button.tabs__tab[aria-pressed='true'] {
   .booking-table td { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.25rem 0; border: 0; }
   .booking-table td::before { content: attr(data-label); color: var(--color-muted); }
 }
+
+/* F04: cancellation confirmation and external booking details. */
+.button--danger {
+  background: var(--color-error);
+  color: var(--color-surface);
+}
+
+.button--danger:hover:not(:disabled) {
+  background: #991b1b;
+}
+
+.button--danger:disabled {
+  background: var(--color-off-soft);
+  color: var(--color-muted);
+}
+
+.cancellation-actions {
+  justify-content: flex-end;
+}
+
+.external-booking-date {
+  margin-bottom: 1rem;
+  max-width: 20rem;
+}
+
+.external-booking-date + .booking-notice {
+  margin-bottom: 1rem;
+}
+
+.booking-details {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+}
+
+.booking-details div {
+  display: grid;
+  grid-template-columns: minmax(5rem, 1fr) minmax(0, 2.5fr);
+  gap: 0.65rem;
+  padding: 0.6rem 0.75rem;
+}
+
+.booking-details div + div { border-top: 1px solid var(--color-border); }
+.booking-details dt { color: var(--color-muted); }
+.booking-details dd { margin: 0; overflow-wrap: anywhere; font-weight: 600; }

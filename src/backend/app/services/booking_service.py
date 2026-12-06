@@ -1,4 +1,4 @@
-"""F03: start, resume, release and confirm a direct booking (UC-05)."""
+"""Direct booking (UC-05) and cancellation (UC-06)."""
 
 from datetime import datetime
 from uuid import UUID
@@ -10,6 +10,7 @@ from app.domain.booking import MAX_HEADCOUNT, Booking, BookingQuote, LockOperati
 from app.domain.claims import NewClaim
 from app.domain.enums import ClaimKind, ClaimStatus, Role
 from app.domain.errors import (
+    CancellationDeadlinePassed,
     Conflict,
     FieldError,
     Forbidden,
@@ -29,6 +30,7 @@ from app.services.ports import (
     BookingRepository,
     ClaimStore,
     CourtRepository,
+    PostRepository,
     UnitOfWork,
     VenueRepository,
 )
@@ -42,6 +44,7 @@ class BookingService:
         claim_store: ClaimStore,
         courts: CourtRepository,
         venues: VenueRepository,
+        posts: PostRepository,
         transaction: UnitOfWork,
         access: AccessPolicy,
         clock: Clock,
@@ -52,6 +55,7 @@ class BookingService:
         self._claim_store = claim_store
         self._courts = courts
         self._venues = venues
+        self._posts = posts
         self._transaction = transaction
         self._access = access
         self._clock = clock
@@ -121,6 +125,40 @@ class BookingService:
     def list_mine(self, actor: Actor) -> list[Booking]:
         self._access.require_role(actor, Role.PLAYER)
         return self._bookings.list_for_player(actor.account_id)
+
+    def list_external(self, actor: Actor, start: datetime, end: datetime) -> list[Booking]:
+        self._access.require_role(actor, Role.ADMIN)
+        return self._bookings.list_external(start, end)
+
+    def cancellation_details(self, actor: Actor, booking_id: int) -> Booking:
+        booking = self._get_booking(booking_id)
+        self._access.authorize_cancellation(actor, booking.source, booking.owner_id)
+        return booking
+
+    def cancel_booking(self, actor: Actor, booking_id: int) -> Booking:
+        booking = self.cancellation_details(actor, booking_id)
+        if booking.post_id is not None:
+            self._transaction.lock_post(booking.post_id)
+        self._transaction.lock_claim(booking_id)
+
+        # Another request may have canceled it while this one was waiting for the lock.
+        booking = self.cancellation_details(actor, booking_id)
+        if booking.status is ClaimStatus.CANCELED:
+            return booking
+        now = self._clock.now()
+        if not booking.can_cancel(now, self._parameters.cancellation_cutoff):
+            raise CancellationDeadlinePassed("The cancellation deadline has passed.")
+        self._bookings.cancel(booking.id, actor.account_id, now)
+        self._claim_store.cancel_booking(booking.id)
+        if booking.post_id is not None:
+            self._posts.invalidate_pending(booking.post_id, now, outside=None)
+        return self._get_booking(booking_id)
+
+    def _get_booking(self, booking_id: int) -> Booking:
+        booking = self._bookings.get_booking(booking_id)
+        if booking is None:
+            raise NotFound("The booking was not found.")
+        return booking
 
     def _owned_lock(self, actor: Actor, operation_id: UUID, lock_id: int) -> SoftLock:
         lock = self._bookings.find_lock(operation_id)

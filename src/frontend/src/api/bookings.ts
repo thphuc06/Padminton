@@ -37,6 +37,11 @@ export type Booking = {
   total_price: number
   status: 'confirmed' | 'canceled'
   from_recruitment: boolean
+  confirmed_at: string
+  canceled_at: string | null
+  canceled_by: string | null
+  cancellation_deadline: string
+  can_cancel: boolean
 }
 
 export function startBooking(
@@ -63,6 +68,27 @@ export function releaseBooking(lockId: number, operationId: string, token: strin
 
 export function fetchMyBookings(token: string | null, signal: AbortSignal) {
   return apiRequest<{ bookings: Booking[]; server_time: string }>('/bookings/me', { token, signal })
+}
+
+export type ExternalBooking = Booking & {
+  source: 'telephone' | 'counter' | 'other'
+  customer_name: string
+  customer_contact: string | null
+  entered_by_name: string
+  canceled_by_name: string | null
+}
+
+export function fetchExternalBookings(day: string | null, token: string | null, signal: AbortSignal) {
+  const search = day ? '?date=' + encodeURIComponent(day) : ''
+  return apiRequest<{ date: string; bookings: ExternalBooking[] }>('/bookings/external' + search, { token, signal })
+}
+
+export function fetchBooking(id: number, token: string | null, signal: AbortSignal) {
+  return apiRequest<Booking>('/bookings/' + id, { token, signal })
+}
+
+export function cancelBooking(id: number, token: string | null) {
+  return apiRequest<Booking>('/bookings/' + id + '/cancel', { method: 'POST', token })
 }
 
 export function bookingCode(id: number): string {

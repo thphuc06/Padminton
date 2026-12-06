@@ -125,6 +125,10 @@ class ClaimStore(Protocol):
         """Close the locked attempt, distinguishing release from natural expiry."""
         ...
 
+    def cancel_booking(self, claim_id: int) -> None:
+        """Release the occupancy of a booking locked by the caller."""
+        ...
+
 
 class BookingAttemptExists(Exception):
     """Another request already inserted the unique operation ID."""
@@ -138,6 +142,12 @@ class BookingRepository(Protocol):
     def confirm(self, lock: SoftLock, headcount: int, total: int, now: datetime) -> Booking: ...
 
     def list_for_player(self, owner_id: UUID) -> list[Booking]: ...
+
+    def list_external(self, start: datetime, end: datetime) -> list[Booking]: ...
+
+    def get_booking(self, booking_id: int) -> Booking | None: ...
+
+    def cancel(self, booking_id: int, canceled_by: UUID, now: datetime) -> None: ...
 
 
 VenueLockMode = Literal["share", "update"]

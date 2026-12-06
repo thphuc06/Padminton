@@ -18,7 +18,7 @@ from app.domain.policy_parameters import DEFAULT_POLICY
 from app.domain.venue import Court, VenueConfig
 from app.services.booking_service import BookingService
 from app.services.claim_service import ClaimService
-from app.services.ports import BookingRepository, ClaimStore, UnitOfWork
+from app.services.ports import BookingRepository, ClaimStore, PostRepository, UnitOfWork
 from tests.unit.fakes import FakeCourts, FakeVenues
 
 
@@ -43,6 +43,7 @@ def booking_flow():
         store,
         courts,
         venues,
+        Mock(spec=PostRepository),
         uow,
         AccessPolicy(),
         clock,
