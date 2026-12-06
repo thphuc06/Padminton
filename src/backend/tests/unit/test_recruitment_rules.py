@@ -93,10 +93,18 @@ def make_post(
 
 
 def test_ac26_the_deadline_is_six_hours_before_play_when_that_comes_first() -> None:
+    # TC-04: a session on date D.
     assert hold_deadline(at(10), at(19), DEFAULT_POLICY) == at(13)
 
 
+def test_ac26_the_deadline_on_d_plus_2_is_still_six_hours_before_play() -> None:
+    # TC-04: on D + 2 at 15:00, start - C (09:00) comes before creation + H (10:00).
+    session = at(15, day=date(2026, 12, 10))  # D + 2
+    assert hold_deadline(at(10), session, DEFAULT_POLICY) == at(9, day=date(2026, 12, 10))
+
+
 def test_ac26_the_deadline_is_48_hours_after_creation_when_that_comes_first() -> None:
+    # TC-04: a session on D + 3.
     session = at(20, day=date(2026, 12, 11))  # D + 3
     assert hold_deadline(at(10), session, DEFAULT_POLICY) == at(10, day=date(2026, 12, 10))
 
@@ -111,6 +119,7 @@ def test_ac26_the_deadline_is_48_hours_after_creation_when_that_comes_first() ->
     ],
 )
 def test_ac27_the_hold_window_must_be_at_least_hmin(now: datetime, accepted: bool) -> None:
+    # TC-05: 12:30:00 is accepted and 12:30:01 refused for a 19:00 session.
     if accepted:
         assert check_hold_window(now, at(19), DEFAULT_POLICY) == at(13)
     else:
@@ -133,15 +142,18 @@ def test_valid_fields_are_trimmed() -> None:
 @pytest.mark.parametrize(
     "overrides",
     [
-        {"host_group_headcount": 4, "additional_places": 5},  # AC-27c: N = 9
-        {"title": "t" * 100},
+        {"host_group_headcount": 4, "additional_places": 5},  # AC-27c, TC-28: N = 9
+        {"title": "t"},  # TC-28
+        {"title": "t" * 100},  # TC-28
         {"title": "ầ" * 100},  # characters, not bytes, as varchar(100) counts them
-        {"description": "d" * 500},
+        {"description": "d" * 500},  # TC-28
         {"description": "Line 1\r\nLine 2\n\tend"},  # line breaks and tabs are text
         {"description": None},
         {"skill_min": 3, "skill_max": 3},  # a single level
         {"host_group_headcount": 1, "additional_places": 1},
-        {"host_group_headcount": 32_767, "additional_places": 32_767},  # smallint columns
+        # N = h + a fits a smallint (the linked booking headcount h + q <= N, BR-18).
+        {"host_group_headcount": 32_766, "additional_places": 1},
+        {"host_group_headcount": 1, "additional_places": 32_766},
     ],
 )
 def test_boundary_values_are_accepted(overrides: dict[str, object]) -> None:
@@ -151,13 +163,13 @@ def test_boundary_values_are_accepted(overrides: dict[str, object]) -> None:
 @pytest.mark.parametrize(
     ("overrides", "expected"),
     [
-        ({"additional_places": 0}, {"additional_places": "out_of_range"}),  # AC-27d
-        ({"host_group_headcount": 0}, {"host_group_headcount": "out_of_range"}),  # AC-27d
-        ({"skill_min": 5, "skill_max": 3}, {"skill_min": "above_skill_max"}),  # AC-27e
-        ({"title": ""}, {"title": "required"}),  # AC-27g
+        ({"additional_places": 0}, {"additional_places": "out_of_range"}),  # AC-27d, TC-37
+        ({"host_group_headcount": 0}, {"host_group_headcount": "out_of_range"}),  # TC-37
+        ({"skill_min": 5, "skill_max": 3}, {"skill_min": "above_skill_max"}),  # AC-27e, TC-30
+        ({"title": ""}, {"title": "required"}),  # AC-27g, TC-27
         ({"title": "   "}, {"title": "required"}),
-        ({"title": "t" * 101}, {"title": "too_long"}),  # AC-27g
-        ({"description": "d" * 501}, {"description": "too_long"}),  # AC-27g
+        ({"title": "t" * 101}, {"title": "too_long"}),  # AC-27g, TC-27
+        ({"description": "d" * 501}, {"description": "too_long"}),  # AC-27g, TC-27
         # PostgreSQL cannot store NUL; other control characters are not text either.
         ({"title": "Friday\x00doubles"}, {"title": "invalid_characters"}),
         ({"title": "Friday\ndoubles"}, {"title": "invalid_characters"}),  # one line
@@ -168,6 +180,15 @@ def test_boundary_values_are_accepted(overrides: dict[str, object]) -> None:
         ({"skill_max": 6}, {"skill_max": "out_of_range"}),
         ({"skill_min": True}, {"skill_min": "out_of_range"}),
         ({"additional_places": 32_768}, {"additional_places": "out_of_range"}),
+        # N = 32,768 does not fit a smallint (BR-18: booking headcount h + q).
+        (
+            {"host_group_headcount": 32_767, "additional_places": 1},
+            {"additional_places": "total_out_of_range"},
+        ),
+        (
+            {"host_group_headcount": 1, "additional_places": 32_767},
+            {"additional_places": "total_out_of_range"},
+        ),
         ({"host_group_headcount": True}, {"host_group_headcount": "out_of_range"}),
         ({"title": None, "skill_max": None}, {"title": "required", "skill_max": "required"}),
     ],
@@ -178,6 +199,19 @@ def test_each_invalid_field_is_reported_on_that_field(
     with pytest.raises(InvalidInput) as error:
         validate_post_details({**VALID, **overrides})
     assert field_codes(error) == expected
+
+
+# TC-28 / TC-27 (FR-30, AC-27g): multipart/form-data sends a textarea line break as CR LF; it is
+# one character of the description and is stored as LF. 500 characters pass, 501 do not.
+@pytest.mark.parametrize("line_break", ["\r\n", "\r", "\n"])
+def test_tc27_a_line_break_counts_as_one_character(line_break: str) -> None:
+    text = "d" * 250 + line_break + "d" * 249  # 500 characters
+    details = validate_post_details({**VALID, "description": text})
+    assert details.description == "d" * 250 + "\n" + "d" * 249
+
+    with pytest.raises(InvalidInput) as error:
+        validate_post_details({**VALID, "description": text + "d"})  # 501 characters
+    assert field_codes(error) == {"description": "too_long"}
 
 
 def test_every_missing_field_is_reported_at_once() -> None:
@@ -204,13 +238,14 @@ def test_jpeg_and_png_are_recognised_by_their_bytes() -> None:
     assert validate_images([]) == []
 
 
-@pytest.mark.parametrize("size", [MAX_IMAGE_BYTES - 1, MAX_IMAGE_BYTES])
+@pytest.mark.parametrize("size", [MAX_IMAGE_BYTES - 1, MAX_IMAGE_BYTES])  # TC-11
 def test_images_up_to_5_mb_are_accepted(size: int) -> None:
     data = PNG + b"x" * (size - len(PNG))
     assert len(validate_images([data])[0].data) == size
 
 
 def test_an_image_one_byte_over_5_mb_is_too_large() -> None:
+    # TC-11: 5,242,881 bytes.
     with pytest.raises(ImageTooLarge):
         validate_images([JPEG + b"x" * (MAX_IMAGE_BYTES + 1 - len(JPEG))])
 
@@ -226,12 +261,14 @@ def test_an_image_one_byte_over_5_mb_is_too_large() -> None:
     ],
 )
 def test_other_files_are_unsupported(data: bytes) -> None:
+    # TC-12: GIF, WebP and PDF.
     with pytest.raises(UnsupportedImageType):
         validate_images([data])
 
 
 @pytest.mark.parametrize(("kept", "added"), [(0, 4), (2, 2), (3, 1)])
 def test_a_post_has_at_most_three_images(kept: int, added: int) -> None:
+    # TC-12: a fourth image, also when editing (FR-35).
     with pytest.raises(InvalidInput) as error:
         validate_images([PNG] * added, kept=kept)
     assert field_codes(error) == {"images": "too_many"}
@@ -304,6 +341,7 @@ def test_a_skill_range_cannot_be_reversed() -> None:
 
 
 def test_ac31_more_places_and_unchanged_range() -> None:
+    # TC-88: the host increases the recruitment target.
     plan = plan_edit(make_post(h=4, a=2, q=1), {"additional_places": 3}, at(10))
     assert plan.changed
     assert plan.details.additional_places == 3
@@ -325,11 +363,16 @@ def test_nothing_sent_changes_nothing() -> None:
         ({"host_group_headcount": 0}, {"host_group_headcount": "out_of_range"}),  # AC-32
         ({"skill_min": 5, "skill_max": 4}, {"skill_min": "above_skill_max"}),
         ({"title": ""}, {"title": "required"}),
+        # h + a above 32,767 (h = 4): h + q of a linked booking could not be stored (BR-18).
+        ({"additional_places": 32_764}, {"additional_places": "total_out_of_range"}),
+        # 501 characters, the line break counted once (FR-30).
+        ({"description": "d" * 250 + "\r\n" + "d" * 250}, {"description": "too_long"}),
     ],
 )
 def test_ac32_invalid_edits_are_rejected(
     changes: dict[str, object], expected: dict[str, str]
 ) -> None:
+    # TC-56: an edit that breaks a rule is rejected as a whole.
     with pytest.raises(InvalidInput) as error:
         plan_edit(make_post(q=2), changes, at(10))
     assert field_codes(error) == expected
@@ -350,11 +393,13 @@ def test_a_closed_post_cannot_be_edited(post: PostRecord, now: datetime) -> None
 
 
 def test_ac33_a_narrower_range_invalidates_pending_requests_outside_it() -> None:
+    # TC-57
     plan = plan_edit(make_post(skill=(3, 5)), {"skill_min": 4}, at(10))
     assert plan.invalidate_outside == SkillRange(SkillLevel.ABOVE_AVERAGE, SkillLevel.GOOD)
 
 
 def test_ac34_a_full_post_reopens_when_places_increase() -> None:
+    # TC-88 (AC-34)
     post = make_post(h=4, a=2, q=2)
     assert post_state(post, at(10)).recruitment is RecruitmentStatus.FULL
     plan = plan_edit(post, {"additional_places": 3}, at(10))
@@ -380,6 +425,18 @@ def test_br18_the_linked_booking_headcount_follows_h_plus_q(
     post = make_post(kind=ClaimKind.BOOKING, h=4, a=3, q=2, booking_headcount=booking)
     plan = plan_edit(post, {"host_group_headcount": h}, at(10))
     assert plan.booking_headcount == expected
+
+
+def test_br18_the_largest_total_still_fits_the_linked_booking() -> None:
+    post = make_post(kind=ClaimKind.BOOKING, h=4, a=3, q=1, booking_headcount=5)
+    plan = plan_edit(post, {"host_group_headcount": 32_764}, at(10))  # N = 32,767
+    assert plan.booking_headcount == 32_765  # h + q
+
+
+def test_an_edit_counts_and_stores_a_line_break_as_one_character() -> None:
+    text = "d" * 250 + "\r\n" + "d" * 249  # 500 characters as the browser sends them
+    plan = plan_edit(make_post(), {"description": text}, at(10))
+    assert plan.details.description == "d" * 250 + "\n" + "d" * 249
 
 
 def test_only_post_fields_can_be_edited() -> None:
