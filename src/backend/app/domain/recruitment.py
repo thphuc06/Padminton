@@ -27,7 +27,8 @@ TITLE_MAX = 100  # FR-30
 DESCRIPTION_MAX = 500  # FR-30
 MAX_IMAGES = 3  # BR-17
 MAX_IMAGE_BYTES = 5_242_880  # BR-17, NFR-03: 5 MB
-# h and a have no business maximum (SRS); they must fit the smallint columns of the schema.
+# h and a have no business maximum (SRS); they must fit the smallint columns of the schema, and
+# so must N = h + a, which bounds the headcount h + q of a linked booking (BR-18).
 HEADCOUNT_MAX = 32_767
 
 # The fields of a post that a host enters and may edit (UC-08 step 1, UC-18 step 1).
@@ -202,6 +203,12 @@ def _text(value: object) -> str | None:
     return value.strip() if isinstance(value, str) else None
 
 
+def _normalize_line_breaks(value: object) -> object:
+    """CR LF and CR as LF: multipart/form-data sends a textarea line break as CR LF (two
+    characters), but it is one character of the description (FR-30)."""
+    return value.replace("\r\n", "\n").replace("\r", "\n") if isinstance(value, str) else value
+
+
 def _has_control_characters(text: str, allowed: str = "") -> bool:
     """Control characters (Unicode Cc) other than `allowed`; PostgreSQL cannot even store NUL."""
     return any(unicodedata.category(char) == "Cc" and char not in allowed for char in text)
@@ -246,12 +253,13 @@ def validate_post_details(values: Mapping[str, object]) -> PostDetails:
             )
         )
 
-    description = _text(values.get("description")) or None  # empty means no description
+    # Empty means no description. Counted and stored with LF line breaks.
+    description = _text(_normalize_line_breaks(values.get("description"))) or None
     if description is not None and len(description) > DESCRIPTION_MAX:
         errors.append(
             FieldError("description", "too_long", "The description has at most 500 characters.")
         )
-    elif description is not None and _has_control_characters(description, allowed="\n\r\t"):
+    elif description is not None and _has_control_characters(description, allowed="\n\t"):
         errors.append(
             FieldError(
                 "description",
@@ -273,6 +281,16 @@ def validate_post_details(values: Mapping[str, object]) -> PostDetails:
 
     host_group = _headcount(values.get("host_group_headcount"), "host_group_headcount", errors)
     places = _headcount(values.get("additional_places"), "additional_places", errors)
+    # N = h + a must fit a smallint too: the linked booking headcount becomes h + q with q <= a
+    # (BR-18), so a larger total would fail in the database instead of being a field error.
+    if host_group is not None and places is not None and host_group + places > HEADCOUNT_MAX:
+        errors.append(
+            FieldError(
+                "additional_places",
+                "total_out_of_range",
+                "Your group and the places to fill can be at most 32,767 people in total.",
+            )
+        )
 
     if errors or low is None or high is None or host_group is None or places is None:
         raise InvalidInput(errors)

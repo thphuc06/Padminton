@@ -129,6 +129,7 @@ def nothing_written(world: World) -> bool:
 
 
 def test_ac26_post_and_hold_are_created_together(world: World) -> None:
+    # TC-77
     service, uow = world.service()
     view = service.create_post(HOST, 2, at(19), at(21), FIELDS, [JPEG, PNG])
 
@@ -182,6 +183,7 @@ def test_ac27f_an_invalid_image_rejects_the_whole_post(world: World) -> None:
 
 
 def test_ac30_a_third_valid_hold_is_rejected(world: World) -> None:
+    # TC-55
     create(world, court=1)
     create(world, court=2)
     with pytest.raises(HoldLimitReached) as error:
@@ -341,6 +343,7 @@ def add_request(
 
 
 def test_ac31_more_places_and_a_new_image_are_saved_together(world: World) -> None:
+    # TC-88
     view = create(world, images=(JPEG,))
     world.posts.posts[view.post.id].approved_headcount = 1
     world.clock.set(at(11))
@@ -412,6 +415,7 @@ def test_a_post_whose_hold_expired_cannot_be_edited(world: World) -> None:
 
 
 def test_ac33_pending_requests_outside_the_new_range_become_invalid(world: World) -> None:
+    # TC-57
     view = create(world)  # accepts [3, 5]
     world.posts.posts[view.post.id].approved_headcount = 1
     approved = add_request(world, view.post.id, JoinRequestStatus.APPROVED, 3, (3, 3))
@@ -440,6 +444,7 @@ def test_fr46_an_edit_that_fills_the_post_invalidates_pending_requests(world: Wo
 
 
 def test_ac34_a_full_post_reopens_and_invalid_requests_stay_invalid(world: World) -> None:
+    # TC-88 (AC-34)
     view = create(world)
     world.posts.posts[view.post.id].approved_headcount = 2
     invalid = add_request(world, view.post.id, JoinRequestStatus.INVALID, 3, (3, 3))

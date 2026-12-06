@@ -107,6 +107,7 @@ def count(db: Connection, table: str) -> int:
 def test_ac26_a_player_creates_a_post_with_its_hold(
     api: TestClient, db: Connection, host: UUID, images: FakeImageStore
 ) -> None:
+    # TC-77
     court = court_id(db, "Court 2")
     response = create(api, host, court, JPEG, PNG)
     assert response.status_code == 201, response.text
@@ -149,6 +150,7 @@ def test_ac26_a_player_creates_a_post_with_its_hold(
 
 
 def test_ac27c_n_and_r_follow_h_and_a(api: TestClient, db: Connection, host: UUID) -> None:
+    # TC-28: h = 4, a = 5 (N = 9, r = 5)
     response = create(
         api, host, court_id(db, "Court 2"), host_group_headcount=4, additional_places=5
     )
@@ -177,12 +179,14 @@ def test_a_post_never_shows_contact_data(api: TestClient, db: Connection, host: 
 def test_guests_cannot_create_posts(
     api: TestClient, db: Connection, headers: dict[str, str], status: int
 ) -> None:
+    # TC-09
     response = api.post("/posts", data=form(court_id(db, "Court 1")), headers=headers)
     assert response.status_code == status
     assert count(db, "recruitment_posts") == 0
 
 
 def test_administrators_cannot_create_posts(api: TestClient, db: Connection, host: UUID) -> None:
+    # TC-09
     db.execute(text("update public.user_profiles set role = 'admin' where id = :id"), {"id": host})
     response = create(api, host, court_id(db, "Court 1"))
     assert response.status_code == 403
@@ -192,6 +196,7 @@ def test_administrators_cannot_create_posts(api: TestClient, db: Connection, hos
 def test_ac27_every_invalid_field_is_reported_and_nothing_is_saved(
     api: TestClient, db: Connection, host: UUID
 ) -> None:
+    # TC-27, TC-30, TC-37: every invalid field at once
     response = create(
         api,
         host,
@@ -211,6 +216,57 @@ def test_ac27_every_invalid_field_is_reported_and_nothing_is_saved(
         "additional_places": "out_of_range",
     }
     assert (count(db, "recruitment_posts"), count(db, "court_claims")) == (0, 0)
+
+
+def error_fields(response: httpx.Response) -> list[tuple[str, str]]:
+    return [(f["field"], f["code"]) for f in response.json()["error"]["fields"]]
+
+
+def stored_description(db: Connection, post_id: int) -> str | None:
+    return db.execute(
+        text("select description from public.recruitment_posts where id = :id"), {"id": post_id}
+    ).scalar_one()
+
+
+# A browser sends a textarea line break as CR LF in multipart/form-data.
+DESCRIPTION_500 = "d" * 250 + "\r\n" + "d" * 249  # 500 characters: the line break counts once
+STORED_500 = "d" * 250 + "\n" + "d" * 249
+
+
+def test_a_500_character_description_with_a_line_break_is_accepted(
+    api: TestClient, db: Connection, host: UUID
+) -> None:
+    # TC-28 (FR-30): stored with LF, so varchar(500) holds every accepted description.
+    response = create(api, host, court_id(db, "Court 1"), description=DESCRIPTION_500)
+    assert response.status_code == 201, response.text
+    assert response.json()["description"] == STORED_500
+    assert stored_description(db, response.json()["id"]) == STORED_500
+
+
+def test_a_501_character_description_with_a_line_break_is_rejected(
+    api: TestClient, db: Connection, host: UUID
+) -> None:
+    # TC-27 (FR-30, AC-27g)
+    response = create(api, host, court_id(db, "Court 1"), description=DESCRIPTION_500 + "d")
+    assert response.status_code == 422
+    assert error_fields(response) == [("description", "too_long")]
+    assert (count(db, "recruitment_posts"), count(db, "court_claims")) == (0, 0)
+
+
+@pytest.mark.parametrize(("h", "status"), [(32_766, 201), (32_767, 422)])
+def test_n_must_fit_the_booking_headcount_when_a_post_is_created(
+    api: TestClient, db: Connection, host: UUID, h: int, status: int
+) -> None:
+    # N = h + a at most 32,767: a linked booking stores h + q (q <= a) in a smallint (BR-18).
+    response = create(
+        api, host, court_id(db, "Court 1"), host_group_headcount=h, additional_places=1
+    )
+    assert response.status_code == status, response.text
+    if status == 422:
+        assert error_fields(response) == [("additional_places", "total_out_of_range")]
+        assert (count(db, "recruitment_posts"), count(db, "court_claims")) == (0, 0)
+    else:
+        assert response.json()["planned_total"] == 32_767
 
 
 @pytest.mark.parametrize(
@@ -270,6 +326,7 @@ def test_ac27_the_hold_window_boundary(
     now: datetime,
     status: int,
 ) -> None:
+    # TC-05
     frozen_clock.set(now)
     response = create(api, host, court_id(db, "Court 3"), start=19, end=20)
     assert response.status_code == status
@@ -288,6 +345,7 @@ def test_ac28_an_occupied_interval_returns_409(api: TestClient, db: Connection, 
 
 
 def test_ac30_a_third_valid_hold_is_rejected(api: TestClient, db: Connection, host: UUID) -> None:
+    # TC-55
     for name in ("Court 1", "Court 2"):
         assert create(api, host, court_id(db, name)).status_code == 201
     response = create(api, host, court_id(db, "Court 3"))
@@ -319,6 +377,7 @@ def test_nfr03_invalid_images_are_rejected_before_storage(
     status: int,
     code: str,
 ) -> None:
+    # TC-11, TC-12
     response = create(api, host, court_id(db, "Court 1"), *contents)
     assert response.status_code == status
     assert response.json()["error"]["code"] == code
@@ -330,6 +389,7 @@ def test_nfr03_invalid_images_are_rejected_before_storage(
 def test_nfr03_images_up_to_5_mb_are_accepted(
     api: TestClient, db: Connection, host: UUID, images: FakeImageStore, size: int
 ) -> None:
+    # TC-11
     image = PNG + b"x" * (size - len(PNG))
     response = create(api, host, court_id(db, "Court 1"), image)
     assert response.status_code == 201
@@ -342,6 +402,7 @@ def test_nfr03_images_up_to_5_mb_are_accepted(
 def test_nfr03_a_fourth_image_is_rejected_before_storage(
     api: TestClient, db: Connection, host: UUID, images: FakeImageStore
 ) -> None:
+    # TC-12
     created = create(api, host, court_id(db, "Court 1"), JPEG, PNG, JPEG).json()
     uploads = images.upload_calls
     response = edit(api, host, created["id"], PNG, title="Four images")
@@ -433,6 +494,7 @@ def test_ac31_the_host_adds_places_and_replaces_the_image(
     images: FakeImageStore,
     frozen_clock: FrozenClock,
 ) -> None:
+    # TC-88
     created = create(api, host, court_id(db, "Court 1"), JPEG).json()
     old = created["images"][0]
     db.execute(
@@ -465,6 +527,34 @@ def test_an_edit_clears_the_description(api: TestClient, db: Connection, host: U
     assert response.json()["description"] is None
 
 
+@pytest.mark.parametrize(("extra", "status"), [("", 200), ("d", 422)])
+def test_an_edit_counts_a_line_break_in_the_description_once(
+    api: TestClient, db: Connection, host: UUID, extra: str, status: int
+) -> None:
+    post_id = create(api, host, court_id(db, "Court 1"), description="Short.").json()["id"]
+    response = edit(api, host, post_id, description=DESCRIPTION_500 + extra)
+    assert response.status_code == status, response.text
+    if status == 200:
+        assert stored_description(db, post_id) == STORED_500
+    else:
+        assert error_fields(response) == [("description", "too_long")]
+        assert stored_description(db, post_id) == "Short."
+
+
+@pytest.mark.parametrize(("a", "status"), [(32_763, 200), (32_764, 422)])
+def test_n_must_fit_the_booking_headcount_when_a_post_is_edited(
+    api: TestClient, db: Connection, host: UUID, a: int, status: int
+) -> None:
+    post_id = create(api, host, court_id(db, "Court 1")).json()["id"]  # h = 4
+    response = edit(api, host, post_id, additional_places=a)
+    assert response.status_code == status, response.text
+    if status == 422:
+        assert error_fields(response) == [("additional_places", "total_out_of_range")]
+        assert api.get(f"/posts/{post_id}").json()["additional_places"] == 2
+    else:
+        assert response.json()["planned_total"] == 32_767
+
+
 def test_an_empty_title_or_number_sent_in_an_edit_is_an_error(
     api: TestClient, db: Connection, host: UUID
 ) -> None:
@@ -493,6 +583,7 @@ def test_ac32_the_court_and_time_cannot_be_edited(
 
 
 def test_ac32_only_the_host_can_edit(api: TestClient, db: Connection, host: UUID) -> None:
+    # TC-09
     post_id = create(api, host, court_id(db, "Court 1")).json()["id"]
     other = create_player(db)
     assert edit(api, other, post_id, title="Mine now").status_code == 403
@@ -504,6 +595,7 @@ def test_ac32_only_the_host_can_edit(api: TestClient, db: Connection, host: UUID
 def test_ac32_a_closed_post_cannot_be_edited(
     api: TestClient, db: Connection, host: UUID, frozen_clock: FrozenClock
 ) -> None:
+    # TC-56
     post_id = create(api, host, court_id(db, "Court 1")).json()["id"]
     frozen_clock.set(at(13))  # the hold expired: the post is Closed
     response = edit(api, host, post_id, additional_places=3)
@@ -534,6 +626,7 @@ def test_ac32_an_invalid_edit_changes_nothing(
     status: int,
     error: tuple[str, str] | str,
 ) -> None:
+    # TC-56
     created = create(api, host, court_id(db, "Court 1"), JPEG, additional_places=3).json()
     db.execute(
         text("update public.recruitment_posts set approved_headcount = 2 where id = :id"),
@@ -616,6 +709,7 @@ def request_status(db: Connection, request_id: int) -> tuple[str, datetime | Non
 def test_ac33_a_narrower_range_invalidates_pending_requests_outside_it(
     api: TestClient, db: Connection, host: UUID, frozen_clock: FrozenClock
 ) -> None:
+    # TC-57
     post_id = create(api, host, court_id(db, "Court 1")).json()["id"]  # [3, 5]
     approved = add_request(db, post_id, "approved", 3, (3, 3))
     db.execute(
@@ -640,6 +734,7 @@ def test_ac33_a_narrower_range_invalidates_pending_requests_outside_it(
 def test_ac34_a_full_post_reopens_without_restoring_invalid_requests(
     api: TestClient, db: Connection, host: UUID
 ) -> None:
+    # TC-88 (AC-34)
     post_id = create(api, host, court_id(db, "Court 1")).json()["id"]
     db.execute(
         text("update public.recruitment_posts set approved_headcount = 2 where id = :id"),
@@ -735,6 +830,7 @@ def public_status(path: str) -> int:
 def test_images_go_to_supabase_storage_and_rejected_files_never_do(
     storage_api: TestClient, db: Connection, host: UUID
 ) -> None:
+    # TC-12: no rejected file remains in storage
     before = stored_objects()
     court = court_id(db, "Court 4")
     try:
