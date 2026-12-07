@@ -64,6 +64,19 @@ class CancellationDeadlinePassed(Conflict):
     code = "cancellation_deadline_passed"
 
 
+class HoldExpired(Conflict):
+    """F09: the post's hold reached its deadline (or ended) before it was converted (BR-08,
+    FR-49, AC-47). The post then shows Hold Expired; nothing is written."""
+
+    code = "hold_expired"
+
+
+class HoldConverted(Conflict):
+    """F09: the post's hold is already a booking, so there is no hold left to quote."""
+
+    code = "hold_converted"
+
+
 class PriceChanged(Conflict):
     code = "price_changed"
 

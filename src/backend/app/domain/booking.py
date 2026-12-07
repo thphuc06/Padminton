@@ -55,6 +55,20 @@ class BookingQuote:
 
 
 @dataclass(frozen=True)
+class HoldQuote:
+    """F09: what the host accepts before converting a post's hold (UC-15 step 1, FR-47)."""
+
+    post_id: int
+    court_id: int
+    court_name: str
+    price: Quote  # the current quote of the hold's exact interval
+    min_headcount: int  # h + q: the booking headcount may not be lower (BR-18)
+    expires_at: datetime  # the hold deadline (BR-07)
+    cancellation_deadline: datetime
+    server_time: datetime
+
+
+@dataclass(frozen=True)
 class Booking:
     id: int
     court_id: int

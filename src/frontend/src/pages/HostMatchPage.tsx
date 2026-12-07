@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 
+import { bookingCode, type Booking } from '../api/bookings'
 import { ApiError } from '../api/client'
 import { editPost, fetchPost, type Post, type PostField, type PostFieldValues } from '../api/posts'
 import { useApiData } from '../api/useApiData'
@@ -12,6 +13,7 @@ import { ChevronRightIcon, ClockIcon, CourtIcon, InfoIcon, PencilIcon, UsersIcon
 import { ImagePicker } from '../components/ImagePicker'
 import { LoadError } from '../components/LoadError'
 import { LoadingState } from '../components/LoadingState'
+import { MatchCourtCard } from '../components/MatchCourtCard'
 import { PostFields } from '../components/PostFields'
 import { PostStatus } from '../components/PostStatus'
 import { dateTimeLabel, longDateLabel, timeOf, venueDateOf } from '../lib/format'
@@ -49,7 +51,7 @@ function MatchNotFound() {
   )
 }
 
-type Notice = 'created' | 'saved'
+type Notice = 'created' | 'saved' | 'secured'
 
 function HostMatch({ postId }: { postId: number }) {
   const { getToken, signOut, profile } = useAuth()
@@ -77,6 +79,8 @@ function HostMatch({ postId }: { postId: number }) {
   // The post returned by a successful edit is shown until a newer read arrives.
   const [saved, setSaved] = useState<{ post: Post; at: number } | null>(null)
   const post = saved && saved.at > (data.loadedAt ?? 0) ? saved.post : data.data
+  // The booking just created from the hold (F09), shown once with its code.
+  const [secured, setSecured] = useState<Booking | null>(null)
   const [notice, setNotice] = useState<Notice | null>(() =>
     (location.state as { created?: boolean } | null)?.created ? 'created' : null,
   )
@@ -155,19 +159,27 @@ function HostMatch({ postId }: { postId: number }) {
             </FormMessage>
           )}
           {notice === 'saved' && <FormMessage kind="success">Đã lưu thay đổi của kèo.</FormMessage>}
+          {notice === 'secured' && secured && (
+            <FormMessage kind="success">
+              Đã đặt sân cho kèo: {bookingCode(secured.id)} · {secured.court_name},{' '}
+              {longDateLabel(venueDateOf(secured.start))} · {timeOf(secured.start)}–{timeOf(secured.end)} ·{' '}
+              {secured.headcount} người. <Link to={PATHS.myBookings}>Xem trong Lịch đặt của tôi</Link>
+            </FormMessage>
+          )}
 
           <div className="match-layout match-layout--detail">
             <HostJoinRequests postId={post.id} updatedAt={post.updated_at} onChanged={reload} />
             <div className="match-side">
+              <MatchCourtCard
+                post={post}
+                onConverted={(booking) => {
+                  setSecured(booking)
+                  setNotice('secured')
+                  reload() // FR-32: the post now shows Court Secured, by the server
+                }}
+                onStale={reload}
+              />
               <MatchDetails post={post} />
-              <section className="card placeholder" aria-labelledby="confirm-title">
-                <h2 id="confirm-title" className="card__title">
-                  Xác nhận đặt sân
-                </h2>
-                <p className="placeholder__tag">M-04 · F09</p>
-                <p>Khi đủ người, bạn chuyển sân đang giữ thành lịch đặt sân chính thức trước hạn giữ.</p>
-                <p className="muted">Phần này đang được phát triển và sẽ có trong bản cập nhật tới.</p>
-              </section>
             </div>
           </div>
 

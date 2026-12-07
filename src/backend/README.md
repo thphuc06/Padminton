@@ -95,6 +95,8 @@ claim_id = claims.place(NewClaim(...), now)
 | GET | `/posts/{post_id}` | public | FR-32 (a token is optional: `is_host` is true for the host) |
 | PATCH | `/posts/{post_id}` | host | UC-18 (multipart; only the fields sent change) |
 | GET | `/me/posts` | player | M-05 (the posts the player hosts, latest session first) |
+| GET | `/posts/{post_id}/booking-quote` | host | UC-15 step 1 (F09): the current quote of the hold, `min_headcount = h + q` and the hold deadline |
+| POST | `/posts/{post_id}/booking` | host | UC-15 (F09): convert the hold into one linked booking; `201`, or `200` with the same booking when it was already converted |
 
 Slot labels: `booked` > `held` (`held_kind`: `recruitment_hold` or `soft_lock`) > `unavailable` (`unavailable_reason`: `past` or `suspended`) > `available`. A hold or soft lock stops blocking at `expires_at` by server time, with no background job (ADR-004). The schedule never returns who holds a slot (BR-16, NFR-15).
 
@@ -106,6 +108,21 @@ Slot labels: `booked` > `held` (`held_kind`: `recruitment_hold` or `soft_lock`) 
 - **Edits** (BR-22): only by the host, while the post is `recruiting` or `full`; `a ≥ q`. A new skill range turns Pending requests outside it into Invalid; `remaining = 0` turns every Pending request into Invalid (FR-46); with a linked booking, its headcount becomes `max(p, h + q)` (BR-18).
 - **Images** (BR-17, NFR-03): JPG or PNG recognised by their bytes, at most 5,242,880 bytes each and three per post, checked before anything is written (`413`, `415`, `422 images: too_many`). They are stored only after every other check passed, at `posts/<random>.jpg|png` in the public `post-images` bucket; if a later step of the service fails, the uploaded objects are deleted again. An object that cannot be deleted stays in the bucket unreferenced and its path is logged as a warning (`purge` only removes objects that a post refers to; the local `reset` empties the bucket). Responses give the object `path`; the web client builds `<VITE_SUPABASE_URL>/storage/v1/object/public/post-images/<path>` (the API may reach Supabase through another host name, e.g. inside Docker). Removed images are deleted from storage after the edit commits.
 - **Privacy** (BR-16, NFR-15): a post shows the host's display name only, never a phone number, an e-mail or an account id.
+
+### Hold conversion (F09)
+
+`POST /posts/{post_id}/booking` takes `court_id`, `start`, `end` (the exact court and entire interval of the hold), `headcount` p and `accepted_total`. The checks follow PA4 DT-3, and every rejection writes nothing and leaves a valid hold unchanged (FR-49):
+
+| Rule | Result |
+|---|---|
+| Not a player or not the host (R3) | `403` |
+| The hold is already a booking (R4) | `200` with that booking, even after the former deadline or a cancellation (AC-46) |
+| Server time is at or after the hold deadline, or the hold ended (R5) | `409 hold_expired`; the post shows `hold_expired` (AC-47) |
+| Another court or not the entire interval (R6) | `422 court_id` or `start: not_hold_interval` (AC-45c) |
+| p < h + q, or above 32,767 (R7) | `422 headcount: below_planned` or `out_of_range` (BR-18) |
+| `accepted_total` differs from the current quote (R8) | `409 price_changed` with `error.quote` (AC-48) |
+
+Otherwise the hold row becomes the booking in place (`kind = 'booking'`, same claim id) and its `bookings` row is inserted in the same transaction, without any soft lock (BR-15, FR-48); the post shows `court_secured`. A court suspended after the hold was created does not block the conversion (R2, AC-45e): the hold already occupies the interval, so UC-14's court checks are not applied. Locks: `lock_venue("share")`, then the post. After the conversion, F06 edits and F08 approvals raise the booking headcount to `max(p, h + q)` (BR-18), and a cancellation (F04) makes the post `court_canceled`.
 
 ### Recruitment board (F07)
 

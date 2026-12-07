@@ -84,15 +84,22 @@ const FIELD_MESSAGES: Record<string, Record<string, string>> = {
   remove_image_ids: {
     not_found: 'Ảnh cần xoá không còn trong kèo. Ảnh của kèo vừa được tải lại, vui lòng kiểm tra rồi lưu lại.',
   },
+  // F09 (UC-15): the booking headcount p of a converted hold (BR-18).
+  headcount: {
+    below_planned: 'Số người chơi phải ít nhất bằng nhóm của bạn cộng số người đã được duyệt.',
+    out_of_range: 'Số người chơi tối đa 32.767.',
+  },
   // The interval chosen on G-02 (UC-14, BR-07): shown above the form, with a link to choose again.
   court_id: {
     not_found: 'Sân này không tồn tại.',
     court_suspended: 'Sân đang tạm ngưng nhận lịch mới.',
+    not_hold_interval: 'Phải xác nhận đúng sân đang giữ cho kèo.',
   },
   start: {
     in_past: 'Khung giờ này đã qua.',
     not_whole_slots: 'Khung giờ phải gồm các khung 60 phút trọn vẹn.',
     outside_operating_hours: 'Khung giờ nằm ngoài giờ mở cửa.',
+    not_hold_interval: 'Phải xác nhận đúng và đủ khung giờ đang giữ cho kèo.',
     hold_window_too_short:
       'Cần tạo kèo trước giờ chơi ít nhất 6 giờ 30 phút, để sân được giữ tạm tối thiểu 30 phút trước hạn hủy.',
   },
@@ -138,6 +145,13 @@ export function generalMessage(error: unknown): string {
       return 'Kèo hiện không nhận thêm yêu cầu tham gia.'
     case 'insufficient_places':
       return 'Số chỗ còn lại không đủ cho cả nhóm. Yêu cầu vẫn chờ duyệt.'
+    // F09 hold conversion
+    case 'hold_expired':
+      return 'Đã hết hạn giữ sân nên không thể xác nhận đặt sân. Kèo đã đóng.'
+    case 'hold_converted':
+      return 'Sân của kèo này đã được đặt.'
+    case 'price_changed':
+      return 'Giá sân vừa thay đổi. Vui lòng xem tổng tiền mới và xác nhận lại.'
     // F06 recruitment posts
     case 'interval_taken':
       return 'Khung giờ này vừa được người khác giữ hoặc đặt. Vui lòng chọn khung giờ khác.'
