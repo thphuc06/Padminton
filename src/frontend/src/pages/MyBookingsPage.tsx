@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 
 import { bookingCode, fetchMyBookings, type Booking } from '../api/bookings'
@@ -25,7 +25,8 @@ export function MyBookingsPage() {
       void navigate(location.pathname + location.search, { replace: true, state: null })
     }
   }, [location, navigate])
-  const [past, setPast] = useState(false)
+  const [pastTab, setPast] = useState<boolean | null>(null)
+  const linkedRow = useRef<HTMLTableRowElement>(null)
   const [selected, setSelected] = useState<Booking | null>(null)
   const [canceled, setCanceled] = useState<Booking | null>(null)
   const { data, error, loading, reload } = useApiData(profile?.id ?? '', async (signal) =>
@@ -34,7 +35,15 @@ export function MyBookingsPage() {
   const now = Date.parse(data?.server_time ?? '')
   const bookings = (data?.bookings ?? []).map((item) => item.id === canceled?.id ? canceled : item)
   const upcoming = bookings.filter((item) => item.status === 'confirmed' && Date.parse(item.end) > now)
-  const visible = past ? bookings.filter((item) => item.status === 'canceled' || Date.parse(item.end) <= now) : upcoming
+  const linkedId = Number(new URLSearchParams(location.search).get('booking'))
+  const linked = bookings.find((booking) => booking.id === linkedId)
+  const showHistory = (booking: Booking) => booking.status === 'canceled' || Date.parse(booking.end) <= now
+  const past = pastTab ?? (linked ? showHistory(linked) : false)
+  const visible = past ? bookings.filter(showHistory) : upcoming
+  const visibleTargetId = visible.find((booking) => booking.id === linkedId)?.id
+  useEffect(() => {
+    if (visibleTargetId !== undefined) linkedRow.current?.focus()
+  }, [visibleTargetId])
   const confirmed = bookings.find((item) => item.id === confirmedId && item.status === 'confirmed')
 
   function onCanceled(booking: Booking) {
@@ -78,7 +87,10 @@ export function MyBookingsPage() {
                 </tr></thead>
                 <tbody>
                   {visible.map((item) => (
-                    <tr key={item.id} role="row">
+                    <tr key={item.id} role="row"
+                      ref={item.id === linkedId ? linkedRow : undefined}
+                      className={item.id === linkedId ? 'booking-notification-target' : undefined}
+                      tabIndex={item.id === linkedId ? -1 : undefined}>
                       <td role="cell" data-label="Mã đặt sân"><strong>{bookingCode(item.id)}</strong></td>
                       <td role="cell" data-label="Sân"><Link to={courtUrl(item.court_id, venueDateOf(item.start))}>{item.court_name}</Link></td>
                       <td role="cell" data-label="Ngày & giờ"><span><strong>{dateLabel(venueDateOf(item.start))}</strong><br />{timeOf(item.start)}–{timeOf(item.end)}</span></td>

@@ -14,6 +14,7 @@ export const PATHS = {
   register: '/register', // P-01 Sign up
   profile: '/profile', // P-02 Profile
   myBookings: '/my-bookings', // P-04 My bookings
+  notifications: '/notifications', // UC-16
   myMatches: '/my-matches', // M-05 My matches
   myMatch: '/my-matches/:postId', // M-04 Host – manage match (use myMatchUrl)
   admin: '/admin', // A-01 Court management (admin home)
@@ -22,7 +23,9 @@ export const PATHS = {
   adminSchedule: '/admin/schedule', // A-05 Schedule and external bookings
 } as const
 
-const PLAYER_ONLY = [PATHS.profile, PATHS.myBookings, PATHS.myMatches, PATHS.newBooking, PATHS.newMatch]
+const PLAYER_ONLY = [
+  PATHS.profile, PATHS.myBookings, PATHS.notifications, PATHS.myMatches, PATHS.newBooking, PATHS.newMatch,
+]
 
 /** Where a user lands after log-in when no earlier page applies (UC-02 step 5). */
 export function homeFor(role: Role): string {

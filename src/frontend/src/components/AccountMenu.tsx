@@ -5,7 +5,7 @@ import type { Profile } from '../api/accounts'
 import { useAuth } from '../auth/context'
 import { initials } from '../lib/format'
 import { PATHS } from '../routes'
-import { CalendarIcon, ChevronDownIcon, CourtIcon, LogOutIcon, UserIcon } from './Icons'
+import { CalendarIcon, ChevronDownIcon, CourtIcon, InfoIcon, LogOutIcon, UserIcon } from './Icons'
 
 function menuItems(panel: HTMLElement | null): HTMLElement[] {
   return Array.from(panel?.querySelectorAll<HTMLElement>('.account-menu__item') ?? [])
@@ -132,6 +132,11 @@ export function AccountMenu({ profile }: { profile: Profile }) {
               <li>
                 <Link to={PATHS.myMatches} className="account-menu__item">
                   <CourtIcon /> Kèo của tôi
+                </Link>
+              </li>
+              <li>
+                <Link to={PATHS.notifications} className="account-menu__item">
+                  <InfoIcon /> Thông báo
                 </Link>
               </li>
             </>
