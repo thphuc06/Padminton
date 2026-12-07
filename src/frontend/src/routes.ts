@@ -9,6 +9,7 @@ export const PATHS = {
   newBooking: '/bookings/new', // P-03 Confirm booking (F03), opened from G-02 (use bookingUrl)
   matches: '/matches', // M-01 Match board
   newMatch: '/matches/new', // M-03 Create a match (F06), opened from G-02 (use newMatchUrl)
+  match: '/matches/:postId', // M-02 Match details (F07; use matchUrl)
   login: '/login', // P-01 Log in
   register: '/register', // P-01 Sign up
   profile: '/profile', // P-02 Profile
@@ -99,9 +100,14 @@ export function parseCourtId(value: string | null | undefined): number | null {
   return parseId(value)
 }
 
-/** A recruitment post id written in a URL (M-04). */
+/** A recruitment post id written in a URL (M-02, M-04). */
 export function parsePostId(value: string | null | undefined): number | null {
   return parseId(value)
+}
+
+/** M-02 of one post: public details (F07 view; F08 join request). */
+export function matchUrl(postId: number): string {
+  return `${PATHS.matches}/${postId}`
 }
 
 /** M-04 of one post: the host manages it (F06 edit; F08 requests and F09 confirmation later). */

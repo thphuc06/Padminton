@@ -1917,3 +1917,62 @@ a {
     font-size: 0.875rem;
   }
 }
+
+/* ---------------------------------------------------------------- M-01 and M-02 (F07) */
+
+.board-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+/* Two columns on a phone, more as the width allows (M-01 at 360 px and desktop). */
+.filters.filters--board {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  align-items: start;
+}
+
+.filters--board .input {
+  width: 100%;
+  min-width: 0;
+}
+
+.board-host {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.board-deadline {
+  margin-top: 0.5rem;
+  margin-bottom: 0;
+}
+
+.places {
+  margin: 0.75rem 0 1rem;
+}
+
+.places__bar {
+  height: 0.375rem;
+  margin-top: 0.375rem;
+  border-radius: 999px;
+  background: var(--color-off-soft);
+  overflow: hidden;
+}
+
+.places__bar span {
+  display: block;
+  height: 100%;
+  background: var(--color-primary);
+}
+
+.join-panel__text {
+  margin-bottom: 1rem;
+}
+

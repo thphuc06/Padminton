@@ -6,6 +6,8 @@ import { AuthPage } from './pages/AuthPage'
 import { CourtDetailsPage } from './pages/CourtDetailsPage'
 import { CourtListPage } from './pages/CourtListPage'
 import { HostMatchPage } from './pages/HostMatchPage'
+import { MatchBoardPage } from './pages/MatchBoardPage'
+import { MatchDetailsPage } from './pages/MatchDetailsPage'
 import { MyMatchesPage } from './pages/MyMatchesPage'
 import { NewMatchPage } from './pages/NewMatchPage'
 import { NotFoundPage } from './pages/NotFoundPage'
@@ -16,6 +18,7 @@ import { PATHS } from './routes'
 /**
  * Screens of PA3 Section 6.1. F01 provides the frame, log-in, registration and profile; F02 the
  * court list and court details; F06 M-03, M-04 and M-05 (whose F08/F09 parts are still to come);
+ * F07 M-01 and M-02 (whose join request is F08's);
  * the other screens are placeholders that each feature replaces with its own page.
  */
 function App() {
@@ -45,17 +48,8 @@ function App() {
             </RequireAuth>
           }
         />
-        <Route
-          path={PATHS.matches}
-          element={
-            <PlaceholderPage
-              title="Kèo đang tuyển"
-              screen="M-01 Bảng kèo"
-              feature="F07"
-              description="Tìm kèo theo trình độ, ngày và giờ chơi; sắp xếp theo giờ hoặc trình độ."
-            />
-          }
-        />
+        <Route path={PATHS.matches} element={<MatchBoardPage />} />
+        <Route path={PATHS.match} element={<MatchDetailsPage />} />
         <Route path={PATHS.login} element={<AuthPage mode="login" />} />
         <Route path={PATHS.register} element={<AuthPage mode="register" />} />
 

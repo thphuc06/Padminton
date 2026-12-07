@@ -87,6 +87,14 @@ export function fetchPost(postId: number, token: string | null, signal?: AbortSi
   return apiRequest<Post>(`/posts/${postId}`, { token, signal })
 }
 
+/**
+ * UC-09: the posts accepting requests, filtered and sorted by the server (FR-36–FR-38).
+ * `query` comes from filterParams (lib/board.ts). The board is public, so no token is sent.
+ */
+export function fetchBoard(query: string, signal?: AbortSignal): Promise<Post[]> {
+  return apiRequest<Post[]>(query ? `/posts?${query}` : '/posts', { signal })
+}
+
 /** M-05: the posts the player hosts, latest session first. */
 export function fetchMyPosts(token: string, signal?: AbortSignal): Promise<Post[]> {
   return apiRequest<Post[]>('/me/posts', { token, signal })
