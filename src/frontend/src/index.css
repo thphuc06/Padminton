@@ -1931,8 +1931,28 @@ a {
 
 /* Two columns on a phone, more as the width allows (M-01 at 360 px and desktop). */
 .filters.filters--board {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  /* Wide enough for the longest sort label. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   align-items: start;
+}
+
+/* One row on desktop: the two time selects need less room than the labelled levels and orders. */
+@media (min-width: 64rem) {
+  .filters.filters--board {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 1.4fr) minmax(0, 1.4fr);
+  }
+}
+
+/* On phones "from" and "to" share a row; every other filter keeps a row of its own. */
+@media (max-width: 40rem) {
+  .filters.filters--board {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .filters--board > .field:not(:nth-child(2), :nth-child(3)) {
+    grid-column: 1 / -1;
+  }
 }
 
 .filters--board .input {
