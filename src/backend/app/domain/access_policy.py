@@ -1,12 +1,13 @@
 """AccessPolicy: role and ownership checks on the server (PA3 Section 4.2.3; FR-05, BR-01, NFR-11).
 
 Every protected service operation calls these checks before it reads private data or changes
-anything. authorizeCancellation (BR-06) is added with F04.
+anything.
 """
 
 from uuid import UUID
 
 from app.domain.actor import Actor
+from app.domain.booking import BookingSource
 from app.domain.enums import Role
 from app.domain.errors import Forbidden
 
@@ -21,3 +22,11 @@ class AccessPolicy:
         """Reject (403) unless the actor owns the resource (e.g. the host of a post)."""
         if actor.account_id != owner_id:
             raise Forbidden("Only the owner can perform this operation.")
+
+    def authorize_cancellation(self, actor: Actor, source: BookingSource, owner_id: UUID) -> None:
+        """BR-06: players cancel their own web bookings; admins cancel external bookings."""
+        if source is BookingSource.WEB:
+            self.require_role(actor, Role.PLAYER)
+            self.require_owner(actor, owner_id)
+        else:
+            self.require_role(actor, Role.ADMIN)

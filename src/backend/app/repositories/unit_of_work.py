@@ -8,13 +8,14 @@ Locks are taken only where a count or state is shared (PA3 Section 4.2.6). Globa
 Venue -> Account -> Post -> Claim -> Requests (by id). Taking an earlier lock after a later one,
 or upgrading the venue lock from share to update, raises LockOrderError, so a deadlock-prone
 order fails in the first test that runs it instead of under load. Overlapping court claims need
-no lock: ex_court_claims_no_overlap rejects them (ADR-003). Add lock_claim and lock_request here
-with the features that need them (F04, F08).
+no extra lock: ex_court_claims_no_overlap rejects them (ADR-003).
 
 Use one UnitOfWork per request (FastAPI caches the dependency), so every service of the request
 sees the same lock order.
 """
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from enum import IntEnum
 from uuid import UUID
 
@@ -31,6 +32,7 @@ class _Rank(IntEnum):
     VENUE = 1
     ACCOUNT = 2
     POST = 3
+    CLAIM = 4
 
 
 _LOCK_VENUE = {
@@ -39,6 +41,7 @@ _LOCK_VENUE = {
 }
 _LOCK_ACCOUNT = text("select id from public.user_profiles where id = :id for update")
 _LOCK_POST = text("select id from public.recruitment_posts where id = :id for update")
+_LOCK_CLAIM = text("select id from public.court_claims where id = :id for update")
 
 
 class UnitOfWork:
@@ -90,3 +93,12 @@ class UnitOfWork:
         """
         self._enter(_Rank.POST)
         return self._connection.execute(_LOCK_POST, {"id": post_id}).first() is not None
+
+    def lock_claim(self, claim_id: int) -> None:
+        self._enter(_Rank.CLAIM)
+        self._connection.execute(_LOCK_CLAIM, {"id": claim_id})
+
+    @contextmanager
+    def savepoint(self) -> Iterator[None]:
+        with self._connection.begin_nested():
+            yield

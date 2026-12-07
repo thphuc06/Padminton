@@ -14,7 +14,6 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import Connection, text
-from sqlalchemy.exc import IntegrityError
 
 from app.domain.claims import NewClaim
 from app.domain.enums import ClaimKind, ClaimStatus
@@ -22,7 +21,6 @@ from app.domain.schedule import CourtOccupancy
 from app.services.ports import ClaimOverlap
 
 OVERLAP_CONSTRAINT = "ex_court_claims_no_overlap"
-_EXCLUSION_VIOLATION = "23P01"  # SQLSTATE exclusion_violation
 
 _SELECT_OCCUPANCIES = text(
     "select court_id, kind, status, lower(period) as start_at, upper(period) as end_at,"
@@ -52,6 +50,8 @@ _INSERT = text(
     " (court_id, owner_id, period, kind, status, expires_at, created_at)"
     " values (:court_id, :owner_id, tstzrange(:start, :end, '[)'), :kind, 'active',"
     "         :expires_at, :created_at)"
+    # A speculative insert lets competing writers wait without both holding conflicting rows.
+    " on conflict on constraint ex_court_claims_no_overlap do nothing"
     " returning id"
 )
 
@@ -64,14 +64,6 @@ _COUNT_VALID_HOLDS = text(
     "   and status = 'active'"
     "   and expires_at > :now"
 )
-
-
-def _is_overlap(error: IntegrityError) -> bool:
-    origin = error.orig
-    if getattr(origin, "sqlstate", None) != _EXCLUSION_VIOLATION:
-        return False
-    diagnostics = getattr(origin, "diag", None)
-    return getattr(diagnostics, "constraint_name", None) == OVERLAP_CONSTRAINT
 
 
 class SqlClaimRepository:
@@ -112,14 +104,41 @@ class SqlClaimRepository:
             "expires_at": claim.expires_at,
             "created_at": claim.created_at,
         }
-        try:
-            # A savepoint: a rejected insert must not abort the request's transaction.
-            with self._connection.begin_nested():
-                return self._connection.execute(_INSERT, params).scalar_one()
-        except IntegrityError as error:
-            if _is_overlap(error):
-                raise ClaimOverlap(OVERLAP_CONSTRAINT) from None
-            raise
+        # Isolate other constraint failures while mapping only an occupancy conflict to 409.
+        with self._connection.begin_nested():
+            claim_id = self._connection.execute(_INSERT, params).scalar_one_or_none()
+        if claim_id is None:
+            raise ClaimOverlap(OVERLAP_CONSTRAINT)
+        return claim_id
+
+    def convert_to_booking(self, claim_id: int, kind: ClaimKind, now: datetime) -> bool:
+        result = self._connection.execute(
+            text(
+                "update public.court_claims set kind = 'booking', expires_at = null"
+                " where id = :id and kind = :kind and status = 'active' and expires_at > :now"
+            ),
+            {"id": claim_id, "kind": kind.value, "now": now},
+        )
+        return result.rowcount == 1
+
+    def release_soft_lock(self, claim_id: int, now: datetime) -> None:
+        self._connection.execute(
+            text(
+                "update public.court_claims set status ="
+                " case when expires_at <= :now then 'expired' else 'released' end"
+                " where id = :id and kind = 'soft_lock' and status = 'active'"
+            ),
+            {"id": claim_id, "now": now},
+        )
+
+    def cancel_booking(self, claim_id: int) -> None:
+        self._connection.execute(
+            text(
+                "update public.court_claims set status = 'canceled'"
+                " where id = :id and kind = 'booking' and status = 'active'"
+            ),
+            {"id": claim_id},
+        )
 
     def count_valid_holds(self, owner_id: UUID, now: datetime) -> int:
         return self._connection.execute(

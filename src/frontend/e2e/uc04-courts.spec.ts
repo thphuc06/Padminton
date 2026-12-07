@@ -60,8 +60,10 @@ test('a guest sees the courts, the address, the opening hours and the prices (FR
   await expect(page).toHaveURL(/part=evening/)
 })
 
-test('a guest chooses consecutive slots, logs in and continues to the booking (UC-04, G-03)', async ({ page }) => {
-  await openCourt1(page)
+test('a guest chooses consecutive slots, logs in and continues to the booking (UC-04, G-03)', async ({ page }, info) => {
+  // P-03 now acquires a real lock. Avoid sharing this date with read-only cases or other browsers.
+  const day = venueDate(50 + info.parallelIndex)
+  await openCourt1(page, day)
 
   // FR-07 on G-02: the same price list for every court, base and peak periods.
   await expect(page.getByRole('region', { name: 'Giá theo giờ' })).toContainText('05:00–17:00, 21:00–22:00')
@@ -111,11 +113,13 @@ test('a guest chooses consecutive slots, logs in and continues to the booking (U
   await page.getByLabel('Mật khẩu').fill(CREDENTIAL)
   await page.getByRole('button', { name: 'Đăng nhập' }).click()
 
-  await expect(page).toHaveURL(new RegExp(`/courts/\\d+\\?.*date=${FUTURE}`))
+  await expect(page).toHaveURL(new RegExp(`/courts/\\d+\\?.*date=${day}`))
   await expect(slot(page, '18:00')).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('link', { name: 'Đặt sân ngay' }).click()
   await expect(page).toHaveURL(/\/bookings\/new\?court_id=\d+&start=.*T18%3A00%3A00%2B07%3A00&end=.*T20%3A00%3A00%2B07%3A00/)
   await expect(page.getByRole('heading', { name: 'Xác nhận đặt sân', level: 1 })).toBeVisible()
+  await page.getByRole('button', { name: 'Quay lại' }).click()
+  await expect(slot(page, '18:00')).toContainText('Còn trống')
 })
 
 test('the slot grid works with the keyboard only (NFR-05)', async ({ page }) => {
@@ -131,6 +135,19 @@ test('the slot grid works with the keyboard only (NFR-05)', async ({ page }) => 
   await expect(slot(page, '21:00')).toBeFocused()
   await page.keyboard.press('Home')
   await expect(slot(page, '05:00')).toBeFocused()
+})
+
+test('rapid selections keep both consecutive slots (UC-04)', async ({ page }) => {
+  await openCourt1(page)
+  await expect(slot(page, '07:00')).toContainText('Còn trống')
+  // Deliver both actions before the router has finished rendering the first URL change.
+  await page.evaluate(`{
+    const slots = document.querySelectorAll('.slot-grid .slot')
+    slots[1].click()
+    slots[2].click()
+  }`)
+  await expect(slot(page, '06:00')).toHaveAttribute('aria-pressed', 'true')
+  await expect(slot(page, '07:00')).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('a past day is shown as past and another day is suggested (FR-09, UC-04 A1)', async ({ page }) => {

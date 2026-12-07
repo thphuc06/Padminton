@@ -8,6 +8,8 @@ PriceChanged or HoldLimitReached) instead of raising HTTPException from a servic
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from app.domain.pricing import Quote
+
 
 @dataclass(frozen=True)
 class FieldError:
@@ -52,6 +54,22 @@ class Conflict(DomainError):
     """The operation conflicts with the current state, e.g. an occupied interval (HTTP 409)."""
 
     code = "conflict"
+
+
+class LockExpired(Conflict):
+    code = "lock_expired"
+
+
+class CancellationDeadlinePassed(Conflict):
+    code = "cancellation_deadline_passed"
+
+
+class PriceChanged(Conflict):
+    code = "price_changed"
+
+    def __init__(self, quote: Quote) -> None:
+        super().__init__("The price changed. Accept the new total to confirm.")
+        self.quote = quote
 
 
 class IntervalTaken(Conflict):
