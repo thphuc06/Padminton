@@ -20,10 +20,10 @@ import { ProfilePage } from './pages/ProfilePage'
 import { PATHS } from './routes'
 
 /**
- * Screens of PA3 Section 6.1. F01 provides the frame, log-in, registration and profile; F02 the
- * court list and court details; F06 M-03, M-04 and M-05 (whose F08/F09 parts are still to come);
- * F07 M-01 and M-02 (whose join request is F08's);
- * the other screens are placeholders that each feature replaces with its own page.
+ * Screens of PA3 Section 6.1: F01 the frame, log-in, registration and profile; F02 the court list
+ * and court details; F03/F04 P-03 and P-04; F05 the administrator screens A-01 to A-05; F06 M-03,
+ * M-04 and M-05; F07 M-01 and M-02; F08 the join requests on M-02, M-04 and M-05; F09 the court
+ * card of M-04; F10 the notifications page and the hold-expiry banner.
  */
 function App() {
   return (

@@ -42,7 +42,7 @@ export type ExternalCustomer = {
 }
 
 export const SOURCE_NAMES: Record<BookingSource, string> = {
-  web: 'Trực tuyến',
+  web: 'Đặt trên web',
   telephone: 'Điện thoại',
   counter: 'Tại quầy',
   other: 'Khác',

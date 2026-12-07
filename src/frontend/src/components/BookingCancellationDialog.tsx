@@ -5,6 +5,7 @@ import { ApiError } from '../api/client'
 import { useApiData } from '../api/useApiData'
 import { useAuth } from '../auth/context'
 import { shortDateLabel, timeOf, venueDateOf } from '../lib/format'
+import { CANCELLATION_RULE } from '../lib/policy'
 import { Dialog } from './Dialog'
 import { InfoIcon } from './Icons'
 
@@ -78,7 +79,7 @@ export function BookingCancellationDialog({ booking, onClose, onCanceled }: {
       ) : (
         <p className="booking-notice booking-notice--info">
           <InfoIcon className="inline-icon" />
-          Bạn có thể hủy đến {deadline} (6 giờ trước giờ chơi). Sau khi hủy, khung giờ sẽ được trả lại.
+          Bạn có thể hủy đến {deadline} ({CANCELLATION_RULE}). Sau khi hủy, khung giờ sẽ được trả lại.
         </p>
       )}
       {details.loading && <p className="field__hint" role="status">Đang kiểm tra hạn hủy…</p>}
