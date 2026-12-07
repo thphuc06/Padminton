@@ -39,6 +39,9 @@ test('the host confirms the held court with p = h + q; the post becomes Court Se
   await host.reload()
   await host.getByRole('button', { name: 'Duyệt Minh Khoa' }).click()
   await expect(host.getByText('Đã duyệt nhóm của Minh Khoa.')).toBeVisible()
+  // Wait until the post has reloaded with q = 1: the "Sân" card is then drawn again for the new
+  // h + q, so a click before that would open the modal of the card that is being replaced.
+  await expect(host.locator('.headcount__item').filter({ hasText: 'Đã duyệt' }).locator('dd')).toHaveText('1')
 
   // M-04 "Sân" card: time left by server time, the quote and the action (PA3 Figure 6.2i).
   const card = host.getByRole('region', { name: 'Sân' })
