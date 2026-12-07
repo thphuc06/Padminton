@@ -94,3 +94,37 @@ export function cancelBooking(id: number, token: string | null) {
 export function bookingCode(id: number): string {
   return '#B-' + id
 }
+
+/** F09, UC-15 step 1: the current quote of a post's hold, with p prefilled as h + q (FR-47). */
+export type HoldQuote = QuotePrice & {
+  post_id: number
+  court_id: number
+  court_name: string
+  start: string
+  end: string
+  min_headcount: number // h + q (BR-18)
+  hold_expires_at: string
+  cancellation_deadline: string
+  server_time: string
+}
+
+export function fetchHoldQuote(postId: number, token: string, signal: AbortSignal) {
+  return apiRequest<HoldQuote>('/posts/' + postId + '/booking-quote', { token, signal })
+}
+
+/** F09, UC-15: replace the hold with one linked booking; a repeated call returns the same one. */
+export function convertHold(
+  quote: HoldQuote, headcount: number, acceptedTotal: number, token: string,
+) {
+  return apiRequest<Booking>('/posts/' + quote.post_id + '/booking', {
+    method: 'POST',
+    token,
+    body: {
+      court_id: quote.court_id,
+      start: quote.start,
+      end: quote.end,
+      headcount,
+      accepted_total: acceptedTotal,
+    },
+  })
+}
