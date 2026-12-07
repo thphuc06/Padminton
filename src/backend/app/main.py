@@ -11,7 +11,7 @@ from app.adapters.auth_admin import SupabaseIdentityProvider
 from app.adapters.image_store import SupabaseImageStore
 from app.adapters.token_adapter import TokenAdapter
 from app.api.errors import install_error_handlers
-from app.api.routes import accounts, courts, health, posts, test_clock
+from app.api.routes import accounts, board, courts, health, posts, test_clock
 from app.core.clock import Clock, SystemClock, TestClock
 from app.core.config import Settings, get_settings
 from app.repositories.database import create_db_engine
@@ -45,6 +45,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(accounts.router)
     app.include_router(courts.router)
     app.include_router(posts.router)
+    app.include_router(board.router)
     if settings.test_clock_enabled:
         # Never registered in production (PA4 TR2).
         app.include_router(test_clock.router)

@@ -84,6 +84,7 @@ claim_id = claims.place(NewClaim(...), now)
 | GET | `/schedule?date=&court_id=` | public | UC-04, FR-08–FR-09 (one label per slot; `date` defaults to today in Asia/Ho_Chi_Minh, `court_id` to every court) |
 | POST | `/posts` | player | UC-08 (multipart; creates the post and its hold together; `201`) |
 | GET | `/holds/preview?court_id=&start=&end=` | player | M-03 (hold deadline and price the post would get now; writes nothing) |
+| GET | `/posts?skill=&date=&start_from=&start_to=&sort=&order=` | public | UC-09, FR-36–FR-38 (the recruitment board; a token is optional) |
 | GET | `/posts/{post_id}` | public | FR-32 (a token is optional: `is_host` is true for the host) |
 | PATCH | `/posts/{post_id}` | host | UC-18 (multipart; only the fields sent change) |
 | GET | `/me/posts` | player | M-05 (the posts the player hosts, latest session first) |
@@ -98,5 +99,19 @@ Slot labels: `booked` > `held` (`held_kind`: `recruitment_hold` or `soft_lock`) 
 - **Edits** (BR-22): only by the host, while the post is `recruiting` or `full`; `a ≥ q`. A new skill range turns Pending requests outside it into Invalid; `remaining = 0` turns every Pending request into Invalid (FR-46); with a linked booking, its headcount becomes `max(p, h + q)` (BR-18).
 - **Images** (BR-17, NFR-03): JPG or PNG recognised by their bytes, at most 5,242,880 bytes each and three per post, checked before anything is written (`413`, `415`, `422 images: too_many`). They are stored only after every other check passed, at `posts/<random>.jpg|png` in the public `post-images` bucket; if a later step of the service fails, the uploaded objects are deleted again. An object that cannot be deleted stays in the bucket unreferenced and its path is logged as a warning (`purge` only removes objects that a post refers to; the local `reset` empties the bucket). Responses give the object `path`; the web client builds `<VITE_SUPABASE_URL>/storage/v1/object/public/post-images/<path>` (the API may reach Supabase through another host name, e.g. inside Docker). Removed images are deleted from storage after the edit commits.
 - **Privacy** (BR-16, NFR-15): a post shows the host's display name only, never a phone number, an e-mail or an account id.
+
+### Recruitment board (F07)
+
+`GET /posts` returns the posts accepting requests (BR-19: a valid hold or a booked court, `remaining > 0`, play not started), evaluated by server time on every read, each in the same shape as `GET /posts/{post_id}`. It never lists full or closed posts.
+
+| Parameter | Meaning |
+|---|---|
+| `skill` | 1–5; the post's accepted range contains this level |
+| `date` | `YYYY-MM-DD`; the session starts on this day in Asia/Ho_Chi_Minh |
+| `start_from`, `start_to` | `HH:MM` venue time; the session starts at or after / at or before it (both included, usable without `date`) |
+| `sort` | `start` (default) or `skill` (the lowest accepted level; ties by ascending start time in both directions) |
+| `order` | `asc` (default) or `desc` |
+
+Filters are combined with AND. Invalid values are `422 invalid_input` with the field name (`start_to: before_start_from` when the range is reversed). The result is not paginated (one venue, PA3 Section 5.3).
 
 The full contract is the OpenAPI document at `/docs` (PA3 DG-07).
