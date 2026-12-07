@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentProps } from 'react'
+import { useCallback, useEffect, useRef, useState, type ComponentProps, type Ref } from 'react'
 
 import { CalendarIcon } from './Icons'
 
@@ -25,16 +25,43 @@ export function DateInput({
   emptyLabel = 'Chọn ngày',
   className,
   disabled,
+  ref,
   onPointerDown,
-  onFocus,
-  onBlur,
   onClick,
   onKeyDown,
   ...input
 }: DateInputProps) {
+  const element = useRef<HTMLInputElement | null>(null)
   const pointer = useRef(false)
   const [typing, setTyping] = useState(false)
   const text = shownDate(value)
+
+  const setRef = useCallback((node: HTMLInputElement | null) => {
+    element.current = node
+    if (typeof ref === 'function') ref(node)
+    else if (ref) (ref as { current: HTMLInputElement | null }).current = node
+  }, [ref])
+
+  // Native focus and blur listeners: WebKit fires only `focus` (no `focusin`, which React's
+  // onFocus listens to) when a date input is reached with Tab.
+  useEffect(() => {
+    const node = element.current
+    if (!node) return
+    const focus = () => {
+      if (!pointer.current) setTyping(true) // reached with Tab: show the native fields to type in
+    }
+    const blur = () => {
+      pointer.current = false
+      setTyping(false)
+    }
+    node.addEventListener('focus', focus)
+    node.addEventListener('blur', blur)
+    return () => {
+      node.removeEventListener('focus', focus)
+      node.removeEventListener('blur', blur)
+    }
+  }, [])
+
   return (
     <span className={'date-input' + (typing ? ' date-input--typing' : '') + (disabled ? ' date-input--disabled' : '')}>
       <span className={'input date-input__shown' + (text ? '' : ' date-input__shown--empty')} aria-hidden="true">
@@ -43,6 +70,7 @@ export function DateInput({
       </span>
       <input
         {...input}
+        ref={setRef as Ref<HTMLInputElement>}
         type="date"
         value={value}
         disabled={disabled}
@@ -50,15 +78,6 @@ export function DateInput({
         onPointerDown={(event) => {
           pointer.current = true
           onPointerDown?.(event)
-        }}
-        onFocus={(event) => {
-          if (!pointer.current) setTyping(true) // reached with Tab: show the native fields to type in
-          onFocus?.(event)
-        }}
-        onBlur={(event) => {
-          pointer.current = false
-          setTyping(false)
-          onBlur?.(event)
         }}
         onClick={(event) => {
           try {
