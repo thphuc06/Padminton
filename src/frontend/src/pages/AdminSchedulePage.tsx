@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { bookingCode, type Booking, type ExternalBooking } from '../api/bookings'
@@ -143,42 +143,64 @@ function ScheduleGrid({ courts, entries, onSelect }: {
   entries: ScheduleEntry[]
   onSelect: (id: number) => void
 }) {
+  const scroller = useRef<HTMLDivElement>(null)
+  // Which sides still hide hours, so the frame can fade that edge (the grid scrolls sideways).
+  const [hidden, setHidden] = useState({ left: false, right: false })
+  useEffect(() => {
+    const element = scroller.current
+    if (!element) return
+    const measure = () => setHidden({
+      left: element.scrollLeft > 1,
+      right: element.scrollLeft + element.clientWidth < element.scrollWidth - 1,
+    })
+    measure()
+    element.addEventListener('scroll', measure, { passive: true })
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    if (element.firstElementChild) observer.observe(element.firstElementChild) // the table
+    return () => {
+      element.removeEventListener('scroll', measure)
+      observer.disconnect()
+    }
+  }, [courts.length])
   if (!courts.length) return null
   const slots = courts[0].slots
   return (
-    <div className="admin-grid-scroll" tabIndex={0} role="region" aria-label="Lưới giờ theo sân, có thể cuộn ngang">
-      <table className="admin-grid" style={{ minWidth: (6.5 + slots.length * 3.65) + 'rem' }}>
-        <colgroup><col className="admin-grid__court-col" /><col span={slots.length} /></colgroup>
-        <thead><tr><th scope="col">Sân</th>{slots.map((slot) => <th key={slot.start} scope="col">{timeOf(slot.start)}</th>)}</tr></thead>
-        <tbody>{courts.map(({ court, slots: row }) => {
-          const active = entries.filter((entry) => entry.court_id === court.id && entry.status === 'active')
-          const cells = []
-          for (let index = 0; index < row.length;) {
-            const slot = row[index]
-            const entry = active.find((item) => item.start < slot.end && item.end > slot.start)
-            let span = 1
-            if (entry) {
-              while (index + span < row.length && row[index + span].start < entry.end) span++
+    <div className={'admin-grid-frame' + (hidden.left ? ' admin-grid-frame--left' : '') + (hidden.right ? ' admin-grid-frame--right' : '')}>
+      <div ref={scroller} className="admin-grid-scroll" tabIndex={0} role="region" aria-label="Lưới giờ theo sân, có thể cuộn ngang">
+        <table className="admin-grid" style={{ minWidth: (5.5 + slots.length * 3) + 'rem' }}>
+          <colgroup><col className="admin-grid__court-col" /><col span={slots.length} /></colgroup>
+          <thead><tr><th scope="col">Sân</th>{slots.map((slot) => <th key={slot.start} scope="col">{timeOf(slot.start)}</th>)}</tr></thead>
+          <tbody>{courts.map(({ court, slots: row }) => {
+            const active = entries.filter((entry) => entry.court_id === court.id && entry.status === 'active')
+            const cells = []
+            for (let index = 0; index < row.length;) {
+              const slot = row[index]
+              const entry = active.find((item) => item.start < slot.end && item.end > slot.start)
+              let span = 1
+              if (entry) {
+                while (index + span < row.length && row[index + span].start < entry.end) span++
+              }
+              cells.push(
+                <td key={slot.start} colSpan={span} className={'admin-grid__slot admin-grid__slot--' + slot.status}>
+                  {entry?.kind === 'booking' ? (
+                    <button type="button" onClick={() => onSelect(entry.id)} className="admin-grid__event"
+                      aria-label={bookingCode(entry.id) + ' · ' + entryName(entry) + ' · ' + timeOf(entry.start) + '–' + timeOf(entry.end)}>
+                      <strong>{entryName(entry)}</strong><span>{entryType(entry)}</span>
+                    </button>
+                  ) : entry ? (
+                    <div className="admin-grid__event">
+                      <strong>{entryName(entry)}</strong><span>{entryType(entry)}</span>
+                    </div>
+                  ) : <span className="visually-hidden">{SLOT_LABELS[slot.status]}</span>}
+                </td>,
+              )
+              index += span
             }
-            cells.push(
-              <td key={slot.start} colSpan={span} className={'admin-grid__slot admin-grid__slot--' + slot.status}>
-                {entry?.kind === 'booking' ? (
-                  <button type="button" onClick={() => onSelect(entry.id)} className="admin-grid__event"
-                    aria-label={bookingCode(entry.id) + ' · ' + entryName(entry) + ' · ' + timeOf(entry.start) + '–' + timeOf(entry.end)}>
-                    <strong>{entryName(entry)}</strong><span>{entryType(entry)}</span>
-                  </button>
-                ) : entry ? (
-                  <div className="admin-grid__event">
-                    <strong>{entryName(entry)}</strong><span>{entryType(entry)}</span>
-                  </div>
-                ) : <span className="visually-hidden">{SLOT_LABELS[slot.status]}</span>}
-              </td>,
-            )
-            index += span
-          }
-          return <tr key={court.id}><th scope="row">{court.name}{court.status === 'suspended' && <small>Tạm ngưng</small>}</th>{cells}</tr>
-        })}</tbody>
-      </table>
+            return <tr key={court.id}><th scope="row">{court.name}{court.status === 'suspended' && <small>Tạm ngưng</small>}</th>{cells}</tr>
+          })}</tbody>
+        </table>
+      </div>
     </div>
   )
 }

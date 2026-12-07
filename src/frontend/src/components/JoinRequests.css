@@ -71,3 +71,33 @@
 @media (max-width: 480px) {
   .join-form__skills { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* M-04 on wide screens: headers, group sizes, statuses and the two actions stay on one line;
+   the message column takes what is left. */
+@media (min-width: 881px) {
+  .join-table--host th,
+  .join-table--host td[data-label="Nhóm"],
+  .join-table--host .status-badge,
+  .join-table--host .join-actions .button {
+    white-space: nowrap;
+  }
+
+  .join-table--host .join-actions {
+    flex-wrap: nowrap;
+  }
+}
+
+/* M-04 on phones: one-line values sit next to their label instead of below it. */
+@media (max-width: 880px) {
+  .join-table--host :is(td[data-label="Nhóm"], td[data-label="Trạng thái"], td[data-label="Thao tác"]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .join-table--host :is(td[data-label="Nhóm"], td[data-label="Trạng thái"], td[data-label="Thao tác"])::before {
+    display: inline-block;
+    min-width: 5.5rem;
+    margin-right: 0.5rem;
+  }
+}

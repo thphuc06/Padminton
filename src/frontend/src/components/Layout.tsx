@@ -6,6 +6,7 @@ import { PATHS } from '../routes'
 import { AccountMenu } from './AccountMenu'
 import { HoldExpiryWarnings } from './HoldExpiryWarnings'
 import { CalendarIcon, ClockIcon, CourtIcon, TagIcon } from './Icons'
+import { NotificationBell } from './NotificationBell'
 
 /**
  * `within`: deeper pages that belong to this item (G-02, P-03 and M-03 under "Sân", because they
@@ -96,7 +97,10 @@ export function Layout() {
 
           <div className="site-header__account">
             {status === 'signed_in' && profile ? (
-              <AccountMenu profile={profile} />
+              <>
+                <NotificationBell />
+                <AccountMenu profile={profile} />
+              </>
             ) : status === 'loading' ? null : (
               <>
                 <Link to={PATHS.login} className="button button--text">

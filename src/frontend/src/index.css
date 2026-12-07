@@ -378,20 +378,6 @@ a {
   color: var(--color-muted);
 }
 
-.placeholder {
-  max-width: 44rem;
-}
-
-.placeholder p + p {
-  margin-top: 0.5rem;
-}
-
-.placeholder__tag {
-  color: var(--color-primary-hover);
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
 /* ---------------------------------------------------------------- forms */
 
 .form {
@@ -2057,10 +2043,6 @@ a {
   background: var(--color-primary);
 }
 
-.join-panel__text {
-  margin-bottom: 1rem;
-}
-
 /* F03: P-03 Confirm booking and P-04 My bookings. */
 .booking-summary li,
 .booking-notice,
@@ -2214,15 +2196,6 @@ button.tabs__tab[aria-pressed='true'] {
   justify-content: flex-end;
 }
 
-.external-booking-date {
-  margin-bottom: 1rem;
-  max-width: 20rem;
-}
-
-.external-booking-date + .booking-notice {
-  margin-bottom: 1rem;
-}
-
 .booking-details {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-small);
@@ -2336,7 +2309,7 @@ button.tabs__tab[aria-pressed='true'] {
   font-size: 0.8rem;
 }
 
-.admin-grid__court-col { width: 6.5rem; }
+.admin-grid__court-col { width: 5.5rem; }
 
 .admin-grid th {
   padding: 0.65rem;
@@ -2352,7 +2325,7 @@ button.tabs__tab[aria-pressed='true'] {
   background: var(--color-surface);
   box-shadow: 1px 0 var(--color-border);
   z-index: 1;
-  min-width: 6.5rem;
+  min-width: 5.5rem;
   max-width: 10rem;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -2454,4 +2427,228 @@ button.admin-grid__event:hover { text-decoration: underline; }
   justify-content: space-between;
   gap: 0.25rem 0.75rem;
   margin: 0;
+}
+
+/* Date inputs shown as dd/mm/yyyy (DateInput): the native input lies transparent on top. */
+.date-input {
+  position: relative;
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.date-input__shown {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.date-input__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.date-input__shown--empty {
+  color: var(--color-muted);
+}
+
+.date-input__icon {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--color-muted);
+}
+
+.date-input__native {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.date-input:focus-within .date-input__shown {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.date-input--disabled .date-input__shown {
+  border-color: var(--color-border);
+  background: var(--color-page);
+  color: var(--color-muted);
+}
+
+.field--invalid .date-input__shown {
+  border: 2px solid var(--color-error);
+}
+
+/* Reached with the keyboard: the native fields, to type a date part by part. */
+.date-input--typing .date-input__shown {
+  display: none;
+}
+
+.date-input--typing .date-input__native {
+  position: static;
+  opacity: 1;
+  cursor: auto;
+}
+
+/* F10: header link to the notifications page, with the number of unread notifications. */
+.notification-bell {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 999px;
+  color: var(--color-muted);
+}
+
+.notification-bell:hover {
+  color: var(--color-text);
+  background: var(--color-page);
+}
+
+.notification-bell__count {
+  position: absolute;
+  top: 0.125rem;
+  right: 0.125rem;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: var(--color-error);
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.125rem;
+  text-align: center;
+}
+
+/* Phones: the navigation stays on one row and scrolls sideways instead of wrapping. */
+@media (max-width: 720px) {
+  .main-nav ul {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* Room for the focus outline, which the scroll container would clip. */
+    margin: -0.375rem;
+    padding: 0.375rem;
+  }
+
+  .main-nav ul::-webkit-scrollbar {
+    display: none;
+  }
+
+  .main-nav li {
+    flex: none;
+  }
+
+  .main-nav__link {
+    white-space: nowrap;
+  }
+}
+
+/* M-04 on phones and tablets: the "Sân" card (the host's main action, F09) comes first, then the
+   join requests, then the post details. The side column's cards join the page's grid for this. */
+@media (max-width: 899px) {
+  .match-layout--detail .match-side {
+    display: contents;
+  }
+
+  .match-layout--detail .match-court {
+    order: -1;
+  }
+}
+
+/* M-01: "Xem thêm" under the posts, and the filters folded behind a button on phones. */
+.board-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem 1rem;
+  margin-top: 1.5rem;
+}
+
+.filters-toggle {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .filters-toggle {
+    display: flex;
+    width: 100%;
+    margin-bottom: 1rem;
+  }
+
+  .filters.filters--board:not(.filters--open) {
+    display: none;
+  }
+}
+
+/* Cards of a row keep the same height: a title takes at most two lines (M-01, M-05). */
+.match-card__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+/* A-05: hour columns narrow enough for 05:00–22:00 at 1280 px; a faded edge marks hours that are
+   scrolled out of view; the legend shows the colour of each status. */
+.admin-grid thead th {
+  padding-inline: 0.2rem;
+}
+
+.admin-grid thead th:first-child {
+  padding-inline: 0.65rem;
+}
+
+.admin-grid-frame {
+  position: relative;
+}
+
+.admin-grid-frame::before,
+.admin-grid-frame::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  z-index: 2;
+  width: 1.5rem;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.admin-grid-frame::before {
+  left: 5.5rem;
+  background: linear-gradient(to right, rgb(16 24 40 / 14%), transparent);
+}
+
+.admin-grid-frame::after {
+  right: 1px;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: linear-gradient(to left, rgb(16 24 40 / 14%), transparent);
+}
+
+.admin-grid-frame--left::before,
+.admin-grid-frame--right::after {
+  opacity: 1;
+}
+
+.admin-legend .admin-tag::before {
+  content: '';
+  display: inline-block;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-right: 0.375rem;
+  border-radius: 2px;
+  background: currentColor;
+  vertical-align: -0.05em;
 }

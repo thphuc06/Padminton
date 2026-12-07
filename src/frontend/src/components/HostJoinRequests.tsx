@@ -68,7 +68,7 @@ export function HostJoinRequests({ postId, updatedAt, onChanged }: {
       {data && loadedAt !== null && (
         data.requests.length ? (
           <div className="join-table-wrap card">
-            <table className="join-table" role="table" aria-label="Yêu cầu vào kèo">
+            <table className="join-table join-table--host" role="table" aria-label="Yêu cầu vào kèo">
               <thead><tr role="row">
                 {['Người gửi', 'Nhóm', 'Lời nhắn', 'Trạng thái', 'Thao tác'].map((label) => (
                   <th key={label} scope="col" role="columnheader">{label}</th>
