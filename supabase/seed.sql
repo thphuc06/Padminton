@@ -10,7 +10,7 @@ insert into public.venues (id, name, address, opening_time, closing_time, base_p
 values (
     1,
     'Padminton Badminton Center',
-    '123 Sample Street, Ward 1, Ho Chi Minh City (fictional address)',
+    '123 Sample Street, Ward 1, Ho Chi Minh City',
     '05:00',
     '22:00',   -- 17 one-hour slots
     120000     -- VND per slot outside peak periods

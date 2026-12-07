@@ -4,7 +4,7 @@ import { useApiHealth } from '../api/useApiHealth'
 import { useAuth } from '../auth/context'
 import { PATHS } from '../routes'
 import { AccountMenu } from './AccountMenu'
-import { CourtIcon } from './Icons'
+import { CalendarIcon, ClockIcon, CourtIcon, TagIcon } from './Icons'
 
 /**
  * `within`: deeper pages that belong to this item (G-02, P-03 and M-03 under "Sân", because they
@@ -38,10 +38,12 @@ export function Layout() {
   const { status, profile } = useAuth()
   const { pathname } = useLocation()
   const health = useApiHealth()
-  const nav = profile?.role === 'admin' ? ADMIN_NAV : profile ? PLAYER_NAV : PUBLIC_NAV
+  const admin = profile?.role === 'admin'
+  const nav = admin ? ADMIN_NAV : profile ? PLAYER_NAV : PUBLIC_NAV
+  const icons = [CourtIcon, ClockIcon, TagIcon, CalendarIcon]
 
   return (
-    <div className="app">
+    <div className={admin ? 'app app--admin' : 'app'}>
       <a className="skip-link" href="#main">
         Bỏ qua đến nội dung chính
       </a>
@@ -63,27 +65,31 @@ export function Layout() {
 
       <header className="site-header">
         <div className="site-header__inner">
-          <Link to={profile?.role === 'admin' ? PATHS.admin : PATHS.home} className="brand">
+          <Link to={admin ? PATHS.admin : PATHS.home} className="brand">
             <CourtIcon className="brand__icon" />
-            <span>Padminton</span>
+            <span>Padminton{admin && <small className="admin-brand-note">Quản trị</small>}</span>
           </Link>
 
           <nav className="main-nav" aria-label="Điều hướng chính">
             <ul>
-              {nav.map((item) => (
-                <li key={item.to}>
-                  {item.within?.some((prefix) => pathname.startsWith(prefix)) && !item.except?.includes(pathname) ? (
-                    // A page inside this section: marked as the current location, not the page.
-                    <Link to={item.to} className="main-nav__link" aria-current="location">
-                      {item.label}
-                    </Link>
-                  ) : (
-                    <NavLink to={item.to} end={item.end} className="main-nav__link">
-                      {item.label}
-                    </NavLink>
-                  )}
-                </li>
-              ))}
+              {nav.map((item, index) => {
+                const Icon = icons[index]
+                return (
+                  <li key={item.to}>
+                    {item.within?.some((prefix) => pathname.startsWith(prefix)) && !item.except?.includes(pathname) ? (
+                      // A page inside this section: marked as the current location, not the page.
+                      <Link to={item.to} className="main-nav__link" aria-current="location">
+                        {item.label}
+                      </Link>
+                    ) : (
+                      <NavLink to={item.to} end={item.end} className="main-nav__link">
+                        {admin && <Icon className="admin-nav-icon" />}
+                        {item.label}
+                      </NavLink>
+                    )}
+                  </li>
+                )
+              })}
             </ul>
           </nav>
 

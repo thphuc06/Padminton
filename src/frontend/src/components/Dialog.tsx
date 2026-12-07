@@ -50,7 +50,8 @@ export function Dialog({
       className={wide ? 'dialog dialog--wide' : 'dialog'}
       aria-labelledby={titleId}
       onCancel={(event) => {
-        if (locked) event.preventDefault() // Escape
+        event.preventDefault()
+        if (!locked) onClose()
       }}
       onClose={() => {
         // A browser may close the dialog anyway on a repeated Escape (the cancel event cannot

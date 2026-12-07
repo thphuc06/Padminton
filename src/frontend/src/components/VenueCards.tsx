@@ -1,6 +1,6 @@
 import type { Venue } from '../api/courts'
 import { formatVnd } from '../lib/format'
-import { priceRows, slotUnit } from '../lib/venue'
+import { priceRows, slotUnit, venueAddress } from '../lib/venue'
 import { ClockIcon, MapPinIcon, TagIcon } from './Icons'
 
 /** "Giá theo giờ" of G-02: base and peak prices by time of day, the same for every court (FR-07). */
@@ -62,7 +62,7 @@ export function HoursCard({ venue }: { venue: Venue }) {
       <p className="venue-card__address">
         <MapPinIcon className="inline-icon" />
         <span>
-          {venue.name} · {venue.address}
+          {venue.name} · {venueAddress(venue)}
         </span>
       </p>
     </section>
