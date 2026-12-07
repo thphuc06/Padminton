@@ -8,15 +8,16 @@ import { CourtIcon } from './Icons'
 
 /**
  * `within`: deeper pages that belong to this item (G-02, P-03 and M-03 under "Sân", because they
- * are opened from a court; M-04 under "Kèo của tôi").
+ * are opened from a court; M-02 under "Kèo"; M-04 under "Kèo của tôi"). `except`: paths under
+ * a `within` prefix that belong elsewhere.
  */
-type NavItem = { to: string; label: string; end?: boolean; within?: string[] }
+type NavItem = { to: string; label: string; end?: boolean; within?: string[]; except?: string[] }
 
 const WAKING_BANNER_DELAY_S = 2
 
 const PUBLIC_NAV: NavItem[] = [
   { to: PATHS.home, label: 'Sân', end: true, within: ['/courts/', '/bookings/', PATHS.newMatch] },
-  { to: PATHS.matches, label: 'Kèo', end: true },
+  { to: PATHS.matches, label: 'Kèo', end: true, within: [`${PATHS.matches}/`], except: [PATHS.newMatch] },
 ]
 
 const PLAYER_NAV: NavItem[] = [
@@ -71,7 +72,7 @@ export function Layout() {
             <ul>
               {nav.map((item) => (
                 <li key={item.to}>
-                  {item.within?.some((prefix) => pathname.startsWith(prefix)) ? (
+                  {item.within?.some((prefix) => pathname.startsWith(prefix)) && !item.except?.includes(pathname) ? (
                     // A page inside this section: marked as the current location, not the page.
                     <Link to={item.to} className="main-nav__link" aria-current="location">
                       {item.label}

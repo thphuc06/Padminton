@@ -23,6 +23,7 @@ from app.domain.enums import Role
 from app.domain.errors import Unauthorized
 from app.domain.policy_parameters import PolicyParameters, get_policy_parameters
 from app.repositories.accounts import SqlAccountRepository
+from app.repositories.board import SqlBoardRepository
 from app.repositories.claims import SqlClaimRepository
 from app.repositories.database import get_connection
 from app.repositories.posts import SqlPostRepository
@@ -32,6 +33,7 @@ from app.services.auth_service import AuthService
 from app.services.claim_service import ClaimService
 from app.services.ports import IdentityProvider, ImageStore
 from app.services.profile_service import ProfileService
+from app.services.recruitment_query_service import RecruitmentQueryService
 from app.services.recruitment_service import RecruitmentService
 from app.services.schedule_service import ScheduleService
 
@@ -190,3 +192,10 @@ def get_recruitment_service(
         clock,
         parameters,
     )
+
+
+def get_recruitment_query_service(
+    connection: DbConnection, clock: Annotated[Clock, Depends(get_clock)]
+) -> RecruitmentQueryService:
+    """F07 recruitment board (read only)."""
+    return RecruitmentQueryService(SqlBoardRepository(connection), clock)

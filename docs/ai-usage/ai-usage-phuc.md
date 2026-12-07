@@ -50,3 +50,7 @@ Team T05 – Padminton · Role: Designer / Tester / DevOps
 | 3   | 2026-11-27 | Claude       | Unit and integration test cases TC-01 to TC-13 (Sections 4.1, 4.2)        | Supported drafting the unit and integration test cases TC-01 to TC-13 in Section 4.1 and the specifications of TC-01, TC-07 and TC-09 in Section 4.2, and inserting them into T05-PA4.                                                                                                                                  | Compared the boundaries and expected results with PA2 (BR-05 to BR-08, BR-20; AC-08, AC-09, AC-13, AC-15, AC-16, AC-26, AC-27; NFR-03, NFR-07, NFR-08, NFR-11) and with the PA3 design (court_claims, ex_court_claims_no_overlap, Clock, ImageStore) before inserting them. |
 
 ## PA5 – Implementation, Testing & Deployment
+
+| #   | Date       | Tool (model) | Task / purpose | Prompt summary | How the output was used |
+| --- | ---------- | ------------ | -------------- | -------------- | ----------------------- |
+| 1   | 2026-12-07 | Claude Code  | F07 Recruitment board filtering and sorting (UC-09, FR-36–FR-38, AC-35, AC-36; #171) | Asked for a plan first, then the API, the M-01 and M-02 screens, scenario data and tests following PA2, PA3 and PA4. | I approved the plan and three differences from the M-01 mockup before coding. The code is checked by unit tests, API tests against PostgreSQL and Playwright tests, and goes to review in the pull request. |

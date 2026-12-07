@@ -18,9 +18,9 @@ npm run e2e        # Playwright, see e2e/README.md
 | `src/main.tsx`, `src/App.tsx` | Router and the screens of PA3 Section 6.1 (`src/routes.ts` holds the paths) |
 | `src/api/` | `client.ts` (fetch wrapper, `ApiError`; JSON or `FormData` bodies), one module per API area (`accounts.ts`, `courts.ts`, `posts.ts`), `useApiData.ts` (load / reload / abort), `useApiHealth.ts` |
 | `src/auth/` | `AuthProvider` (Supabase session + profile from `GET /me`), `useAuth()`, `RequireAuth` |
-| `src/components/` | Layout (header, P-05 account menu, server status), form fields, icons, `Dialog` (native `<dialog>`), `DateField`, `SlotGrid`, price and opening-hours cards, F06 `PostFields`, `ImagePicker`, `PostStatus` |
+| `src/components/` | Layout (header, P-05 account menu, server status), form fields, icons, `Dialog` (native `<dialog>`), `DateField`, `SlotGrid`, price and opening-hours cards, F06 `PostFields`, `ImagePicker`, `PostStatus`, F07 `BoardCard`, `PlacesMeter`, `JoinPanel` |
 | `src/pages/` | One component per screen; `PlaceholderPage` for screens of features not merged yet |
-| `src/lib/` | Vietnamese messages, BR-13 skill scale, client-side validation, formatting (VND, venue dates and times), price list (`venue.ts`), slot labels and selection (`slots.ts`), post statuses and image URLs (`posts.ts`), `useAutoRefresh`, `useFieldFocus` |
+| `src/lib/` | Vietnamese messages, BR-13 skill scale, client-side validation, formatting (VND, venue dates and times), price list (`venue.ts`), slot labels and selection (`slots.ts`), post statuses and image URLs (`posts.ts`), board filters and their URL form (`board.ts`), `useAutoRefresh`, `useFieldFocus` |
 
 ## Screens of F02 (UC-04)
 
@@ -46,6 +46,15 @@ A player who chose consecutive Available slots continues with `bookingUrl(interv
 Every field is checked in the browser with the server's rules (`postFieldCodes`, `addImages` in `src/lib/validation.ts`), so nothing invalid is sent; the server checks again and its field codes are shown the same way. `multipart/form-data` sends every line break as CR LF; the server stores it as LF and counts it as one character, and so does the browser (`normalizeLineBreaks`, `descriptionLength`). h + a is at most 32,767 in total (`headcountTotalCode`, `total_out_of_range` on `additional_places`), as on the server. Images are JPG or PNG up to 5 MB, three per post; the API returns object paths and `imageUrl()` builds the public URL from `VITE_SUPABASE_URL`. Never send these requests as JSON: the API answers `422 body: form_data_required`.
 
 **F08 and F09 on the same screens.** M-04 has a "Yêu cầu tham gia" card (F08: the request list) and a "Xác nhận đặt sân" card (F09: the court confirmation) in its side column, and M-05 a "Yêu cầu đã gửi" tab (F08: FR-40); each feature replaces its placeholder card in `src/pages/HostMatchPage.tsx` or `src/pages/MyMatchesPage.tsx`. After an approval or a confirmation, call the page's `reload()` so q, r and the statuses come from the server again.
+
+## Screens of F07 (UC-09)
+
+| Path | Screen | Notes |
+|---|---|---|
+| `/matches?date=&start_from=&start_to=&skill=&sort=&order=` | M-01 Match board | Public. Lists what `GET /posts` returns: only posts accepting requests (BR-19). The query uses the API's parameter names and omits the defaults, so a filtered board can be reloaded or shared. No match shows "Không có kèo phù hợp" with "Xóa bộ lọc"; a load failure shows an error, never an empty board |
+| `/matches/:postId` | M-02 Match details | Public fields only (BR-16). The side card (`JoinPanel`) offers "Quản lý kèo" to the host and nothing once the post is Full or Closed (UC-09 E1). Reloaded every minute |
+
+**F08 on M-02.** Replace the last branch of `src/components/JoinPanel.tsx` (a recruiting post that is not the reader's own) with the join-request form of UC-10; it also receives guests, who must log in first.
 
 ## Conventions
 

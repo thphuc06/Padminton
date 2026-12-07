@@ -16,6 +16,7 @@ from app.domain.booking import Booking, SoftLock
 from app.domain.claims import NewClaim
 from app.domain.enums import ClaimKind, Role, SkillLevel
 from app.domain.recruitment import PostDetails, PostRecord, SkillRange
+from app.domain.recruitment_board import BoardQuery
 from app.domain.schedule import CourtOccupancy
 from app.domain.venue import Court, VenueConfig
 
@@ -237,4 +238,11 @@ class PostRepository(Protocol):
 
     def raise_booking_headcount(self, claim_id: int, headcount: int) -> None:
         """Set the linked booking's headcount to at least this value (BR-18)."""
+        ...
+
+
+class BoardRepository(Protocol):
+    def search(self, query: BoardQuery) -> list[PostRecord]:
+        """The posts accepting requests at query.now that match every filter, in the query's
+        order (F07: FR-36-FR-38)."""
         ...
