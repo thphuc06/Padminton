@@ -114,4 +114,10 @@ Slot labels: `booked` > `held` (`held_kind`: `recruitment_hold` or `soft_lock`) 
 
 Filters are combined with AND. Invalid values are `422 invalid_input` with the field name (`start_to: before_start_from` when the range is reversed). The result is not paginated (one venue, PA3 Section 5.3).
 
+Board data for a local demo or PA4 TC-33, TC-34, TC-35 and TC-78 (local stack only; it empties the application tables first): four recruiting posts on date D = today + 7, plus a full, an expired and a started post that must not be listed. A default reset does not load it, because its holds would change the result of other test cases.
+
+```sh
+uv run python -m app.cli.seed reset --sql ../../supabase/seed.sql --scenarios ../../supabase/scenarios/uc-09 --confirm-test-data
+```
+
 The full contract is the OpenAPI document at `/docs` (PA3 DG-07).
