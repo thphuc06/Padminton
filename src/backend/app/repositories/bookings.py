@@ -7,7 +7,7 @@ from psycopg.errors import UniqueViolation
 from sqlalchemy import Connection, Row, text
 from sqlalchemy.exc import IntegrityError
 
-from app.domain.booking import Booking, BookingSource, LockOperation, SoftLock
+from app.domain.booking import Booking, BookingSource, ExternalCustomer, LockOperation, SoftLock
 from app.domain.enums import ClaimKind, ClaimStatus
 from app.domain.interval import CourtInterval
 from app.services.ports import BookingAttemptExists
@@ -25,7 +25,7 @@ select b.claim_id, c.court_id, courts.name as court_name, lower(c.period) as sta
        upper(c.period) as end_at, b.headcount, b.total_price, c.status,
        c.owner_id, b.source, b.confirmed_at, b.canceled_at, b.canceled_by, p.id as post_id,
        b.customer_name, b.customer_contact, owner.display_name as entered_by_name,
-       canceler.display_name as canceled_by_name
+       canceler.display_name as canceled_by_name, owner.phone as owner_phone
 from public.bookings b
 join public.court_claims c on c.id = b.claim_id
 join public.courts on courts.id = c.court_id
@@ -55,6 +55,7 @@ def _booking(row: Row) -> Booking:
         row.customer_contact,
         row.entered_by_name,
         row.canceled_by_name,
+        row.owner_phone,
     )
 
 
@@ -79,14 +80,14 @@ class SqlBookingRepository:
             row.expires_at,
         )
 
-    def add_direct_lock(self, claim_id: int, operation_id: UUID) -> None:
+    def add_lock(self, claim_id: int, operation_id: UUID, operation: LockOperation) -> None:
         try:
             self._connection.execute(
                 text(
                     "insert into public.soft_locks (claim_id, operation_id, operation)"
-                    " values (:id, :operation, 'direct_booking')"
+                    " values (:id, :operation_id, :operation)"
                 ),
-                {"id": claim_id, "operation": operation_id},
+                {"id": claim_id, "operation_id": operation_id, "operation": operation.value},
             )
         except IntegrityError as exc:
             if (
@@ -96,13 +97,29 @@ class SqlBookingRepository:
                 raise BookingAttemptExists() from None
             raise
 
-    def confirm(self, lock: SoftLock, headcount: int, total: int, now: datetime) -> Booking:
-        values = {"id": lock.id, "headcount": headcount, "total": total, "now": now}
+    def confirm(
+        self,
+        lock: SoftLock,
+        headcount: int,
+        total: int,
+        now: datetime,
+        customer: ExternalCustomer | None,
+    ) -> Booking:
+        values = {
+            "id": lock.id,
+            "headcount": headcount,
+            "total": total,
+            "now": now,
+            "source": customer.source.value if customer else BookingSource.WEB.value,
+            "name": customer.name if customer else None,
+            "contact": customer.contact if customer else None,
+        }
         self._connection.execute(
             text(
                 "insert into public.bookings"
-                " (claim_id, source, headcount, total_price, confirmed_at)"
-                " values (:id, 'web', :headcount, :total, :now)"
+                " (claim_id, source, headcount, total_price, confirmed_at,"
+                " customer_name, customer_contact)"
+                " values (:id, :source, :headcount, :total, :now, :name, :contact)"
             ),
             values,
         )

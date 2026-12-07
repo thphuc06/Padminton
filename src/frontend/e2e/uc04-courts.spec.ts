@@ -67,7 +67,11 @@ test('a guest sees the courts, the address, the opening hours and the prices (FR
   await expect(page.getByRole('heading', { name: 'Đặt sân cầu lông', level: 1 })).toBeVisible()
   const venue = page.getByRole('list', { name: 'Thông tin cơ sở' })
   await expect(venue).toContainText('Mở cửa hằng ngày 05:00–22:00')
-  await expect(venue).toContainText('Giờ thường 120.000 đ/giờ · Cao điểm 17:00–21:00 150.000 đ/giờ')
+  await expect(venue).toContainText('123 Sample Street, Ward 1, Ho Chi Minh City')
+  await expect(venue).not.toContainText('fictional address')
+  const prices = venue.getByRole('term')
+  await expect(prices).toHaveText([/^Giờ thường\s*05:00–17:00, 21:00–22:00$/, /^Cao điểm\s*17:00–21:00$/])
+  await expect(venue.getByRole('definition')).toHaveText(['120.000 đ/giờ', '150.000 đ/giờ'])
   await expect(venue).toContainText('Thanh toán tại sân')
 
   // Base configuration (PA4 Table 2.5d): Courts 1-4, 17 free one-hour slots on a future day.
