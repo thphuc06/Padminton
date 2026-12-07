@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -36,30 +37,26 @@ def test_role_inside_the_token_is_ignored(adapter: TokenAdapter) -> None:
     assert adapter.verify(token) == account_id
 
 
-@pytest.mark.parametrize(
-    "token",
-    [
-        _token(exp=datetime.now(UTC) - timedelta(seconds=60)),
-        _token(secret="forged-secret-forged-secret-forged-secret"),
-        _token(aud="anon"),
-        _token(sub="not-a-uuid"),
-        _token(iat=datetime.now(UTC) + timedelta(seconds=60)),
-        "not-a-jwt",
-        jwt.encode({"sub": str(uuid4()), "aud": "authenticated"}, key=None, algorithm="none"),
-    ],
-    ids=[
-        "expired",
-        "forged",
-        "wrong-audience",
-        "bad-sub",
-        "issued-in-future",
-        "garbage",
-        "alg-none",
-    ],
-)
-def test_invalid_tokens_are_rejected(adapter: TokenAdapter, token: str) -> None:
+# Each token is built when its test runs, not when pytest collects the tests: a time taken at
+# collection can be stale by the time a long suite reaches the test (an iat 60 s in the future
+# is no longer beyond the 10 s clock skew once the suite has run for 50 s).
+INVALID_TOKENS: dict[str, Callable[[], str]] = {
+    "expired": lambda: _token(exp=datetime.now(UTC) - timedelta(seconds=60)),
+    "forged": lambda: _token(secret="forged-secret-forged-secret-forged-secret"),
+    "wrong-audience": lambda: _token(aud="anon"),
+    "bad-sub": lambda: _token(sub="not-a-uuid"),
+    "issued-in-future": lambda: _token(iat=datetime.now(UTC) + timedelta(seconds=60)),
+    "garbage": lambda: "not-a-jwt",
+    "alg-none": lambda: jwt.encode(
+        {"sub": str(uuid4()), "aud": "authenticated"}, key=None, algorithm="none"
+    ),
+}
+
+
+@pytest.mark.parametrize("make_token", list(INVALID_TOKENS.values()), ids=list(INVALID_TOKENS))
+def test_invalid_tokens_are_rejected(adapter: TokenAdapter, make_token: Callable[[], str]) -> None:
     with pytest.raises(InvalidTokenError):
-        adapter.verify(token)
+        adapter.verify(make_token())
 
 
 def test_small_clock_skew_is_tolerated(adapter: TokenAdapter) -> None:
