@@ -38,6 +38,30 @@ async function openCourt1(page: Page, date = FUTURE) {
   await expect(page.getByRole('heading', { name: 'Court 1', level: 1 })).toBeVisible()
 }
 
+test('date, session and availability filters align without clipping the date (G-01)', async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 800 })
+  await page.goto(`/?date=${FUTURE}`)
+  const filters = page.getByRole('search', { name: 'Lọc sân' })
+  const date = filters.getByLabel('Ngày', { exact: true })
+  const session = filters.getByLabel('Buổi', { exact: true })
+  const toggle = filters.getByText('Chỉ hiện sân còn trống', { exact: true })
+  await expect(date).toBeVisible()
+  const [dateBox, sessionBox, toggleBox] = await Promise.all([
+    date.boundingBox(), session.boundingBox(), toggle.boundingBox(),
+  ])
+  if (!dateBox || !sessionBox || !toggleBox) throw new Error('Court filters were not visible')
+  expect(dateBox.width).toBeGreaterThanOrEqual(176)
+  expect(Math.abs(dateBox.y - sessionBox.y)).toBeLessThanOrEqual(1)
+  expect(Math.abs(dateBox.y + dateBox.height / 2 - toggleBox.y - toggleBox.height / 2)).toBeLessThanOrEqual(1)
+
+  await page.setViewportSize({ width: 720, height: 800 })
+  const tabletDate = await date.boundingBox()
+  const tabletToggle = await toggle.boundingBox()
+  if (!tabletDate || !tabletToggle) throw new Error('Court filters were not visible on a tablet')
+  expect(tabletDate.width).toBeGreaterThanOrEqual(176)
+  expect(tabletToggle.y).toBeGreaterThan(tabletDate.y + tabletDate.height)
+})
+
 test('a guest sees the courts, the address, the opening hours and the prices (FR-07)', async ({ page }) => {
   await page.goto(`/?date=${FUTURE}`)
   await expect(page.getByRole('heading', { name: 'Đặt sân cầu lông', level: 1 })).toBeVisible()

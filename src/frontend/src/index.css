@@ -1856,33 +1856,35 @@ a {
   }
 }
 
-@media (min-width: 640px) {
-  .filters {
-    grid-template-columns: minmax(0, 18rem) minmax(0, 16rem);
-    row-gap: 0.25rem;
+@media (min-width: 40rem) {
+  .filters--courts {
+    grid-template-columns: minmax(17.5rem, 19rem) minmax(13rem, 18rem);
+    align-items: start;
+    row-gap: 0.375rem;
   }
 
-  /* Keep labels and controls on shared rows. The date hint has its own row. */
-  .filters > .field {
+  /* Share the label and control rows. The selected date has its own hint row. */
+  .filters--courts > .field {
     display: grid;
     grid-row: 1 / span 3;
     grid-template-rows: subgrid;
   }
 
-  .filters > .switch {
+  .filters--courts > .switch {
     grid-column: 1 / -1;
     justify-self: start;
   }
 }
 
-@media (min-width: 800px) {
-  .filters {
-    grid-template-columns: minmax(0, 18rem) minmax(0, 16rem) max-content;
+@media (min-width: 52rem) {
+  .filters--courts {
+    grid-template-columns: minmax(17.5rem, 19rem) minmax(13rem, 18rem) max-content;
   }
 
-  .filters > .switch {
+  .filters--courts > .switch {
     grid-column: 3;
     grid-row: 2;
+    align-self: center;
   }
 }
 
