@@ -60,6 +60,10 @@ class LockExpired(Conflict):
     code = "lock_expired"
 
 
+class CancellationDeadlinePassed(Conflict):
+    code = "cancellation_deadline_passed"
+
+
 class PriceChanged(Conflict):
     code = "price_changed"
 

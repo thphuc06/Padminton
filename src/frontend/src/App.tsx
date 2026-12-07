@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router'
 
 import { RequireAuth } from './auth/RequireAuth'
 import { Layout } from './components/Layout'
+import { AdminSchedulePage } from './pages/AdminSchedulePage'
 import { AuthPage } from './pages/AuthPage'
 import { BookingPage } from './pages/BookingPage'
 import { MyBookingsPage } from './pages/MyBookingsPage'
@@ -132,12 +133,7 @@ function App() {
           path={PATHS.adminSchedule}
           element={
             <RequireAuth role="admin">
-              <PlaceholderPage
-                title="Lịch sân"
-                screen="A-05 Lịch sân"
-                feature="F05"
-                description="Lịch đặt toàn cơ sở theo ngày, nhập và hủy lịch đặt ngoài."
-              />
+              <AdminSchedulePage />
             </RequireAuth>
           }
         />

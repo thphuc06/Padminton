@@ -131,6 +131,15 @@ class SqlClaimRepository:
             {"id": claim_id, "now": now},
         )
 
+    def cancel_booking(self, claim_id: int) -> None:
+        self._connection.execute(
+            text(
+                "update public.court_claims set status = 'canceled'"
+                " where id = :id and kind = 'booking' and status = 'active'"
+            ),
+            {"id": claim_id},
+        )
+
     def count_valid_holds(self, owner_id: UUID, now: datetime) -> int:
         return self._connection.execute(
             _COUNT_VALID_HOLDS, {"owner_id": owner_id, "now": now}
