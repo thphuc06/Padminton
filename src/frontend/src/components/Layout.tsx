@@ -4,6 +4,7 @@ import { useApiHealth } from '../api/useApiHealth'
 import { useAuth } from '../auth/context'
 import { PATHS } from '../routes'
 import { AccountMenu } from './AccountMenu'
+import { HoldExpiryWarnings } from './HoldExpiryWarnings'
 import { CalendarIcon, ClockIcon, CourtIcon, TagIcon } from './Icons'
 
 /**
@@ -111,6 +112,7 @@ export function Layout() {
       </header>
 
       <main id="main" className="site-main" tabIndex={-1}>
+        <HoldExpiryWarnings />
         <Outlet />
       </main>
 

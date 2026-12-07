@@ -1,0 +1,86 @@
+.hold-warnings {
+  margin-bottom: 1.25rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-small);
+  color: var(--color-warning);
+  background: var(--color-warning-soft);
+}
+
+.hold-warnings ul {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.hold-warnings li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.65rem;
+}
+
+.hold-warnings a { color: inherit; }
+.notification-page { max-width: 52rem; margin-inline: auto; }
+.notification-list { padding: 0; margin: 0; list-style: none; }
+.notification-list > li + li { border-top: 1px solid var(--color-border); }
+
+.notification-row {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.85rem 1rem;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.notification-row--unread { background: var(--color-primary-soft); }
+.notification-row:hover { background: var(--color-page); }
+.notification-row:focus-visible { position: relative; outline-offset: -3px; }
+
+.notification-row__icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  color: var(--color-primary);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.notification-row__icon svg { width: 1.25rem; height: 1.25rem; }
+.notification-row__content, .notification-row__meta { display: grid; gap: 0.2rem; }
+.notification-row__content { overflow-wrap: anywhere; }
+.notification-row__content .muted, .notification-row__meta { font-size: 0.8125rem; }
+.notification-row__meta { justify-items: end; }
+
+.notification-state {
+  padding: 0.1rem 0.5rem;
+  border-radius: 1rem;
+  color: var(--color-muted);
+  background: var(--color-off-soft);
+}
+
+.notification-row--unread .notification-state { color: var(--color-info); background: var(--color-info-soft); }
+.notification-detail { display: grid; gap: 0.7rem; }
+.notification-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.6rem; }
+.booking-table .booking-notification-target { background: var(--color-info-soft); }
+
+@media (max-width: 520px) {
+  .notification-row { grid-template-columns: 2.5rem minmax(0, 1fr); }
+  .notification-row__meta {
+    grid-column: 2;
+    justify-items: start;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: 0.55rem;
+  }
+}

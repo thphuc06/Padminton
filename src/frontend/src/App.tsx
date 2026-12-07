@@ -15,6 +15,7 @@ import { MatchDetailsPage } from './pages/MatchDetailsPage'
 import { MyMatchesPage } from './pages/MyMatchesPage'
 import { NewMatchPage } from './pages/NewMatchPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { NotificationsPage } from './pages/NotificationsPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { PATHS } from './routes'
 
@@ -64,6 +65,14 @@ function App() {
           element={
             <RequireAuth role="player">
               <MyBookingsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path={PATHS.notifications}
+          element={
+            <RequireAuth role="player">
+              <NotificationsPage />
             </RequireAuth>
           }
         />
