@@ -31,6 +31,9 @@ test('UC-16 AC-49: open a private approval notification and follow it to the mat
     await host.goto('/notifications')
     await expect(host.getByText('Bạn chưa có thông báo nào.')).toBeVisible()
 
+    // The header bell counts the unread notification (FR-52).
+    await player.reload()
+    await expect(player.getByRole('link', { name: 'Thông báo: 1 chưa đọc' })).toBeVisible()
     await player.getByRole('button', { name: 'Minh Khoa' }).click()
     await player.getByRole('link', { name: 'Thông báo', exact: true }).click()
     const notice = player.getByRole('button', { name: /Đã duyệt yêu cầu tham gia/ })
@@ -39,6 +42,7 @@ test('UC-16 AC-49: open a private approval notification and follow it to the mat
     await notice.click()
     const dialog = player.getByRole('dialog', { name: 'Đã duyệt yêu cầu tham gia' })
     await expect(dialog).toContainText('F10 Doubles')
+    await expect(player.getByRole('link', { name: 'Thông báo: không có thông báo mới' })).toBeAttached()
     await dialog.getByRole('link', { name: 'Xem kèo', exact: true }).click()
     await expect(player).toHaveURL(detail)
 

@@ -1,4 +1,5 @@
 import { ApiError, type FieldIssue } from '../api/client'
+import { MIN_HOLD_MINUTES, MIN_POST_LEAD } from './policy'
 
 // The API returns stable codes; the web client shows Vietnamese text (team decision 04/12).
 // Field messages follow the P-01 / P-02 mockups (PA3 Section 6.2.1).
@@ -101,7 +102,7 @@ const FIELD_MESSAGES: Record<string, Record<string, string>> = {
     outside_operating_hours: 'Khung giờ nằm ngoài giờ mở cửa.',
     not_hold_interval: 'Phải xác nhận đúng và đủ khung giờ đang giữ cho kèo.',
     hold_window_too_short:
-      'Cần tạo kèo trước giờ chơi ít nhất 6 giờ 30 phút, để sân được giữ tạm tối thiểu 30 phút trước hạn hủy.',
+      `Cần tạo kèo trước giờ chơi ít nhất ${MIN_POST_LEAD}, để sân được giữ tạm tối thiểu ${MIN_HOLD_MINUTES} phút trước hạn hủy.`,
   },
   end: {
     not_after_start: 'Giờ kết thúc phải sau giờ bắt đầu.',
@@ -137,6 +138,8 @@ export function generalMessage(error: unknown): string {
       return 'Bạn không có quyền thực hiện thao tác này.'
     case 'invalid_input':
       return 'Vui lòng kiểm tra lại các ô được đánh dấu.'
+    case 'save_failed':
+      return 'Máy chủ chưa lưu được thay đổi. Vui lòng thử lại sau ít phút.'
     case 'join_request_exists':
       return 'Bạn đã gửi yêu cầu tham gia kèo này.'
     case 'join_request_rejected':

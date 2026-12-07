@@ -97,6 +97,24 @@ claim_id = claims.place(NewClaim(...), now)
 | GET | `/me/posts` | player | M-05 (the posts the player hosts, latest session first) |
 | GET | `/posts/{post_id}/booking-quote` | host | UC-15 step 1 (F09): the current quote of the hold, `min_headcount = h + q` and the hold deadline |
 | POST | `/posts/{post_id}/booking` | host | UC-15 (F09): convert the hold into one linked booking; `201`, or `200` with the same booking when it was already converted |
+| GET | `/me/join-requests?post_id=` | player | M-05 and M-02 (F08): the caller's join requests, optionally for one post |
+| POST | `/posts/{post_id}/join-requests` | player, not the host | UC-10 (F08): request to join with group size, skill range and message; `201` |
+| GET | `/posts/{post_id}/join-requests` | host | UC-11 (F08): the post's requests; a requester's phone only after approval |
+| POST | `/posts/{post_id}/join-requests/{request_id}/decision` | host | UC-11 (F08): `{"decision": "approve" \| "reject"}`; a repeated decision returns the stored one |
+| GET | `/me/notifications` | player | UC-16 (F10): the caller's notifications, newest first |
+| POST | `/me/notifications/{notification_id}/read` | player, recipient | UC-16 (F10): open a notification and set `read_at` once; another user's is `404` |
+| GET | `/me/notifications/hold-warnings` | player | FR-51 (F10): the caller's holds expiring within W = 30 minutes, by server time |
+| GET | `/admin/court-settings` | admin | A-01 (F05): venue, courts and the number of upcoming bookings of each court |
+| POST | `/admin/courts` | admin | UC-07 (F05): add a court; `201` |
+| PUT | `/admin/courts/{court_id}` | admin | UC-07 (F05): rename, describe, suspend or reactivate a court |
+| PUT | `/admin/hours` | admin | UC-07 (F05): opening and closing time; refused if a claim falls outside |
+| PUT | `/admin/prices` | admin | UC-07 (F05): base price and peak price rules (BR-05) |
+| GET | `/admin/schedule?date=&court_id=` | admin | UC-12, A-05 (F05): every claim of the day with its source and customer |
+| GET | `/admin/bookings/{booking_id}` | admin | A-05 (F05): booking details; only external bookings can be canceled here (BR-06) |
+| PUT | `/admin/booking-attempts/{operation_id}` | admin | UC-17 (F05): start or resume an external booking attempt (soft lock) |
+| POST | `/admin/booking-attempts/{lock_id}/confirm` | admin, owner | UC-17 (F05): confirm with customer name, contact, source, headcount and accepted total; `201` |
+| DELETE | `/admin/booking-attempts/{operation_id}/{lock_id}` | admin, owner | UC-17 A1 (F05): release an unconfirmed attempt; `204` |
+| GET, PUT, DELETE | `/test/clock` | test only | Read, freeze or reset the server clock; registered only with `APP_ENV=test` (PA4 TR2) |
 
 Slot labels: `booked` > `held` (`held_kind`: `recruitment_hold` or `soft_lock`) > `unavailable` (`unavailable_reason`: `past` or `suspended`) > `available`. A hold or soft lock stops blocking at `expires_at` by server time, with no background job (ADR-004). The schedule never returns who holds a slot (BR-16, NFR-15).
 

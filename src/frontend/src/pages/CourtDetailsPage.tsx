@@ -13,6 +13,7 @@ import { LoadingState } from '../components/LoadingState'
 import { SlotGrid, SlotLegend } from '../components/SlotGrid'
 import { HoursCard, PriceCard } from '../components/VenueCards'
 import { addDays, formatVnd, isIsoDate, longDateLabel, shortDateLabel, timeOf, venueToday } from '../lib/format'
+import { SOFT_LOCK_MINUTES } from '../lib/policy'
 import {
   findRange,
   isRangeAvailable,
@@ -397,7 +398,7 @@ function HeldSlotDialog({ slot, onClose, onRefresh }: { slot: Slot | null; onClo
       {slot?.held_kind === 'soft_lock' ? (
         <p>
           Một người chơi khác đang ở bước xác nhận đặt sân cho khung giờ này. Nếu họ không hoàn tất trong thời gian
-          giữ chỗ (tối đa 15 phút), khung giờ sẽ trống lại.
+          giữ chỗ (tối đa {SOFT_LOCK_MINUTES} phút), khung giờ sẽ trống lại.
         </p>
       ) : (
         <p>

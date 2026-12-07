@@ -12,11 +12,12 @@ import { LoadError } from '../components/LoadError'
 import { LoadingState } from '../components/LoadingState'
 import { formatVnd, longDateLabel, timeOf, venueDateOf } from '../lib/format'
 import { fieldMessage, generalMessage } from '../lib/messages'
+import { CANCELLATION_RULE } from '../lib/policy'
 import { usePageTitle } from '../lib/usePageTitle'
+import { HEADCOUNT_MAX } from '../lib/validation'
 import { courtUrl, PATHS, readInterval, type SelectedInterval } from '../routes'
 
 const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
-const MAX_HEADCOUNT = 32767
 const EXPIRED = 'Phiên giữ chỗ đã hết hạn. Vui lòng chọn lại khung giờ.'
 
 function failureMessage(error: unknown): string {
@@ -131,7 +132,7 @@ function BookingForm({ quote, loadedAt, operationId, interval, back }: {
   }, [])
 
   const count = Number(headcount)
-  const valid = /^\d+$/.test(headcount) && count >= 1 && count <= MAX_HEADCOUNT
+  const valid = /^\d+$/.test(headcount) && count >= 1 && count <= HEADCOUNT_MAX
   const deadlinePassed = Date.parse(quote.cancellation_deadline) < Date.parse(quote.server_time) + elapsed
   const minutes = String(Math.floor(remaining / 60)).padStart(2, '0')
   const seconds = String(remaining % 60).padStart(2, '0')
@@ -197,7 +198,7 @@ function BookingForm({ quote, loadedAt, operationId, interval, back }: {
           type="number"
           required
           min={1}
-          max={MAX_HEADCOUNT}
+          max={HEADCOUNT_MAX}
           step={1}
           value={headcount}
           onChange={(event) => setHeadcount(event.target.value)}
@@ -208,7 +209,7 @@ function BookingForm({ quote, loadedAt, operationId, interval, back }: {
           <InfoIcon className="inline-icon" />
           {deadlinePassed
             ? 'Khung giờ này đã qua hạn hủy trên web.'
-            : 'Bạn có thể hủy đến ' + timeOf(quote.cancellation_deadline) + ', ' + longDateLabel(venueDateOf(quote.cancellation_deadline)) + ' (6 giờ trước giờ chơi).'}
+            : 'Bạn có thể hủy đến ' + timeOf(quote.cancellation_deadline) + ', ' + longDateLabel(venueDateOf(quote.cancellation_deadline)) + ' (' + CANCELLATION_RULE + ').'}
         </p>
         {releaseError && <p role="alert">Chưa thể nhả khung giờ. Vui lòng thử Quay lại lần nữa.</p>}
         {!remaining && <p className="booking-notice booking-notice--warning" role="alert">{EXPIRED}</p>}

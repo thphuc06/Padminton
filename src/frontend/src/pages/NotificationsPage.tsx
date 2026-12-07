@@ -13,6 +13,7 @@ import { FormMessage } from '../components/Field'
 import { CalendarIcon, CheckCircleIcon, CloseIcon } from '../components/Icons'
 import { LoadError } from '../components/LoadError'
 import { LoadingState } from '../components/LoadingState'
+import { NOTIFICATIONS_CHANGED } from '../components/NotificationBell'
 import { dateLabel, dateTimeLabel, timeOf, venueDateOf } from '../lib/format'
 import { generalMessage } from '../lib/messages'
 import { useAutoRefresh } from '../lib/useAutoRefresh'
@@ -74,6 +75,7 @@ function NotificationInbox() {
       if (!token) throw new ApiError(401, 'unauthorized', 'The session has ended.')
       setSelected(await openNotification(item.id, token))
       items.reload()
+      window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED))
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) void signOut()
       else setReadError(generalMessage(error))

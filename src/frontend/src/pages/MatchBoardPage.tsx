@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
 import { fetchVenue } from '../api/courts'
@@ -6,6 +6,7 @@ import { fetchBoard } from '../api/posts'
 import { useApiData } from '../api/useApiData'
 import { useAuth } from '../auth/context'
 import { BoardCard } from '../components/BoardCard'
+import { DateInput } from '../components/DateInput'
 import { SelectField } from '../components/Field'
 import { LoadError } from '../components/LoadError'
 import { LoadingState } from '../components/LoadingState'
@@ -15,6 +16,9 @@ import { SELF_REPORTED_NOTE, SKILL_LEVELS, skillOptionLabel } from '../lib/skill
 import { useAutoRefresh } from '../lib/useAutoRefresh'
 import { usePageTitle } from '../lib/usePageTitle'
 import { PATHS } from '../routes'
+
+/** Posts shown at first and added by "Xem thêm": the API returns the whole board (one venue). */
+const PAGE_SIZE = 12
 
 /**
  * M-01 Match board (UC-09; FR-36–FR-38). Public. Lists only the posts accepting requests, as
@@ -31,6 +35,9 @@ export function MatchBoardPage() {
   const board = useApiData(`board:${query}`, load)
   // Posts leave the board at their hold deadline or start time, by server time (BR-19).
   useAutoRefresh(board.reload)
+  // How many posts are shown; back to the first page whenever the filters change.
+  const [more, setMore] = useState({ query, count: PAGE_SIZE })
+  const limit = more.query === query ? more.count : PAGE_SIZE
 
   function update(changes: Partial<BoardFilters>) {
     setParams(filterParams({ ...filters, ...changes }), { replace: true })
@@ -87,11 +94,27 @@ export function MatchBoardPage() {
               )}
             </div>
           ) : (
-            <ul className="match-list">
-              {board.data.map((post) => (
-                <BoardCard key={post.id} post={post} board={query} />
-              ))}
-            </ul>
+            <>
+              <ul className="match-list">
+                {board.data.slice(0, limit).map((post) => (
+                  <BoardCard key={post.id} post={post} board={query} />
+                ))}
+              </ul>
+              {board.data.length > limit && (
+                <div className="board-more">
+                  <p className="muted">
+                    Đang hiện {limit}/{board.data.length} kèo
+                  </p>
+                  <button
+                    type="button"
+                    className="button button--ghost"
+                    onClick={() => setMore({ query, count: limit + PAGE_SIZE })}
+                  >
+                    Xem thêm {Math.min(PAGE_SIZE, board.data.length - limit)} kèo
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </>
       )}
@@ -108,104 +131,122 @@ function Filters({ filters, onChange }: { filters: BoardFilters; onChange: (chan
     (time) => !filters.startFrom || time >= filters.startFrom,
   )
   const sortValue = `${filters.sort}-${filters.order}`
+  // Phones: the filters fold behind one button, so the posts start on the first screen.
+  const [open, setOpen] = useState(false)
+  const active = [filters.date, filters.startFrom, filters.startTo, filters.skill].filter((value) => value !== null).length
 
   return (
-    <div className="filters filters--board" role="search" aria-label="Lọc và sắp xếp kèo">
-      <div className="field">
-        <label htmlFor="board-date" className="field__label">
-          Ngày
-        </label>
-        <input
-          id="board-date"
-          type="date"
-          className="input"
-          value={filters.date ?? ''}
-          min={today}
-          aria-describedby="board-date-hint"
+    <>
+      <button
+        type="button"
+        className="button button--ghost filters-toggle"
+        aria-expanded={open}
+        aria-controls="board-filters"
+        onClick={() => setOpen(!open)}
+      >
+        Bộ lọc và sắp xếp{active ? ` (${active})` : ''}
+      </button>
+      <div
+        id="board-filters"
+        className={'filters filters--board' + (open ? ' filters--open' : '')}
+        role="search"
+        aria-label="Lọc và sắp xếp kèo"
+      >
+        <div className="field">
+          <label htmlFor="board-date" className="field__label">
+            Ngày
+          </label>
+          <DateInput
+            id="board-date"
+            value={filters.date ?? ''}
+            emptyLabel="Mọi ngày"
+            min={today}
+            aria-describedby="board-date-hint"
+            onChange={(event) => {
+              const value = event.target.value
+              if (value === '') onChange({ date: null })
+              else if (isIsoDate(value)) onChange({ date: value })
+            }}
+          />
+          <p id="board-date-hint" className="field__hint">
+            {filters.date ? (
+              <>
+                {dateLabel(filters.date)} ·{' '}
+                <button type="button" className="link-button" onClick={() => onChange({ date: null })}>
+                  Mọi ngày
+                </button>
+              </>
+            ) : (
+              'Mọi ngày sắp tới'
+            )}
+          </p>
+        </div>
+
+        <SelectField
+          id="board-from"
+          label="Bắt đầu từ"
+          value={filters.startFrom ?? ''}
           onChange={(event) => {
-            const value = event.target.value
-            if (value === '') onChange({ date: null })
-            else if (isIsoDate(value)) onChange({ date: value })
+            const startFrom = event.target.value || null
+            const keepEnd = !startFrom || !filters.startTo || filters.startTo >= startFrom
+            onChange({ startFrom, startTo: keepEnd ? filters.startTo : null })
           }}
-        />
-        <p id="board-date-hint" className="field__hint">
-          {filters.date ? (
-            <>
-              {dateLabel(filters.date)} ·{' '}
-              <button type="button" className="link-button" onClick={() => onChange({ date: null })}>
-                Mọi ngày
-              </button>
-            </>
-          ) : (
-            'Mọi ngày sắp tới'
-          )}
-        </p>
+        >
+          <option value="">Mọi giờ</option>
+          {fromTimes.map((time) => (
+            <option key={time} value={time}>
+              {time}
+            </option>
+          ))}
+        </SelectField>
+
+        <SelectField
+          id="board-to"
+          label="Bắt đầu đến"
+          value={filters.startTo ?? ''}
+          onChange={(event) => onChange({ startTo: event.target.value || null })}
+        >
+          <option value="">Mọi giờ</option>
+          {toTimes.map((time) => (
+            <option key={time} value={time}>
+              {time}
+            </option>
+          ))}
+        </SelectField>
+
+        <SelectField
+          id="board-skill"
+          label="Trình độ"
+          hint={SELF_REPORTED_NOTE}
+          value={filters.skill ?? ''}
+          onChange={(event) =>
+            onChange({ skill: SKILL_LEVELS.find((level) => String(level.value) === event.target.value)?.value ?? null })
+          }
+        >
+          <option value="">Mọi trình độ</option>
+          {SKILL_LEVELS.map((level) => (
+            <option key={level.value} value={level.value}>
+              {skillOptionLabel(level.value)}
+            </option>
+          ))}
+        </SelectField>
+
+        <SelectField
+          id="board-sort"
+          label="Sắp xếp"
+          value={sortValue}
+          onChange={(event) => {
+            const option = SORT_OPTIONS.find((item) => item.value === event.target.value)
+            if (option) onChange({ sort: option.sort, order: option.order })
+          }}
+        >
+          {SORT_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </SelectField>
       </div>
-
-      <SelectField
-        id="board-from"
-        label="Bắt đầu từ"
-        value={filters.startFrom ?? ''}
-        onChange={(event) => {
-          const startFrom = event.target.value || null
-          const keepEnd = !startFrom || !filters.startTo || filters.startTo >= startFrom
-          onChange({ startFrom, startTo: keepEnd ? filters.startTo : null })
-        }}
-      >
-        <option value="">Mọi giờ</option>
-        {fromTimes.map((time) => (
-          <option key={time} value={time}>
-            {time}
-          </option>
-        ))}
-      </SelectField>
-
-      <SelectField
-        id="board-to"
-        label="Bắt đầu đến"
-        value={filters.startTo ?? ''}
-        onChange={(event) => onChange({ startTo: event.target.value || null })}
-      >
-        <option value="">Mọi giờ</option>
-        {toTimes.map((time) => (
-          <option key={time} value={time}>
-            {time}
-          </option>
-        ))}
-      </SelectField>
-
-      <SelectField
-        id="board-skill"
-        label="Trình độ"
-        hint={SELF_REPORTED_NOTE}
-        value={filters.skill ?? ''}
-        onChange={(event) =>
-          onChange({ skill: SKILL_LEVELS.find((level) => String(level.value) === event.target.value)?.value ?? null })
-        }
-      >
-        <option value="">Mọi trình độ</option>
-        {SKILL_LEVELS.map((level) => (
-          <option key={level.value} value={level.value}>
-            {skillOptionLabel(level.value)}
-          </option>
-        ))}
-      </SelectField>
-
-      <SelectField
-        id="board-sort"
-        label="Sắp xếp"
-        value={sortValue}
-        onChange={(event) => {
-          const option = SORT_OPTIONS.find((item) => item.value === event.target.value)
-          if (option) onChange({ sort: option.sort, order: option.order })
-        }}
-      >
-        {SORT_OPTIONS.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </SelectField>
-    </div>
+    </>
   )
 }

@@ -14,6 +14,7 @@ import { LoadingState } from '../components/LoadingState'
 import { PostFields } from '../components/PostFields'
 import { dateTimeLabel, formatVnd, longDateLabel, timeOf, venueDateOf } from '../lib/format'
 import { fieldMessage, generalMessage } from '../lib/messages'
+import { CANCELLATION_HOURS, HOLD_HOURS } from '../lib/policy'
 import { EMPTY_POST_FIELDS, POST_FIELDS } from '../lib/posts'
 import { useAutoRefresh } from '../lib/useAutoRefresh'
 import { useFieldFocus } from '../lib/useFieldFocus'
@@ -220,7 +221,7 @@ function NewMatch({ interval }: { interval: SelectedInterval }) {
             <div className="hold-box">
               <p className="hold-box__title">Giữ sân tạm đến {dateTimeLabel(preview.data.expires_at)}</p>
               <p className="muted">
-                Hạn giữ là thời điểm sớm hơn giữa 48 giờ sau khi đăng và 6 giờ trước giờ chơi, tính theo giờ máy chủ
+                Hạn giữ là thời điểm sớm hơn giữa {HOLD_HOURS} giờ sau khi đăng và {CANCELLATION_HOURS} giờ trước giờ chơi, tính theo giờ máy chủ
                 lúc bạn đăng. Nếu chưa xác nhận đặt sân trước hạn, khung giờ trở lại lịch và kèo sẽ đóng.
               </p>
               <p className="hold-box__count">

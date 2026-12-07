@@ -19,9 +19,9 @@ Team T05 · Introduction to Software Engineering · University of Science, VNU-H
 | Minh | Developer | [@minhnguyen1210](https://github.com/minhnguyen1210) |
 | Phúc | Designer / DevOps | [@thphuc06](https://github.com/thphuc06) |
 
-## Planned tech stack
+## Tech stack
 
-To be confirmed in PA1 §3.2.
+As decided in PA1 §3.2.
 
 | Layer | Technology |
 |---|---|

@@ -1,9 +1,10 @@
 import { addDays, dateLabel, isIsoDate } from '../lib/format'
+import { DateInput } from './DateInput'
 import { ChevronLeftIcon, ChevronRightIcon } from './Icons'
 
 /**
- * The "Ngày" picker of G-01 and G-02: a native date input (keyboard and screen-reader friendly
- * in every target browser) with previous/next-day buttons. Dates are venue dates (YYYY-MM-DD).
+ * The "Ngày" picker of G-01, G-02 and A-05: a native date input shown as dd/mm/yyyy (`DateInput`)
+ * with previous/next-day buttons. Dates are venue dates (YYYY-MM-DD).
  */
 export function DateField({
   id,
@@ -36,10 +37,8 @@ export function DateField({
         >
           <ChevronLeftIcon />
         </button>
-        <input
+        <DateInput
           id={id}
-          type="date"
-          className="input"
           value={value}
           min={allowPast ? undefined : today}
           aria-describedby={hintId}

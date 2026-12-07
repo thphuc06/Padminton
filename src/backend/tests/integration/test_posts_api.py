@@ -97,8 +97,22 @@ def create(api: TestClient, owner: UUID, court: int, *images_: bytes, **fields: 
     )
 
 
-def count(db: Connection, table: str) -> int:
+COUNTED = ("recruitment_posts", "court_claims")
+
+
+def _rows(db: Connection, table: str) -> int:
     return db.execute(text(f"select count(*) from public.{table}")).scalar_one()  # noqa: S608
+
+
+@pytest.fixture(autouse=True)
+def _row_baseline(db: Connection) -> None:
+    """Rows already in the database (e2e runs, local use) are not this test's: count from here."""
+    db.info["row_baseline"] = {table: _rows(db, table) for table in COUNTED}
+
+
+def count(db: Connection, table: str) -> int:
+    """Rows this test added to `table` (its own transaction is rolled back afterwards)."""
+    return _rows(db, table) - db.info["row_baseline"][table]
 
 
 # --- UC-08 create -----------------------------------------------------------------------------
@@ -395,7 +409,10 @@ def test_nfr03_images_up_to_5_mb_are_accepted(
     assert response.status_code == 201
     [(stored, content_type)] = images.objects.values()
     assert (stored, content_type) == (image, "image/png")
-    stored_size = db.execute(text("select size_bytes from public.post_images")).scalar_one()
+    stored_size = db.execute(
+        text("select size_bytes from public.post_images where post_id = :post"),
+        {"post": response.json()["id"]},
+    ).scalar_one()
     assert stored_size == size
 
 
@@ -437,7 +454,13 @@ def test_ac29_the_post_closes_at_the_hold_deadline(
     frozen_clock.set(at(13))
     body = api.get(f"/posts/{post_id}").json()
     assert (body["court_status"], body["recruitment_status"]) == ("hold_expired", "closed")
-    stored = db.execute(text("select status from public.court_claims")).scalar_one()
+    stored = db.execute(
+        text(
+            "select c.status from public.court_claims c"
+            " join public.recruitment_posts p on p.claim_id = c.id where p.id = :post"
+        ),
+        {"post": post_id},
+    ).scalar_one()
     assert stored == "active"  # derived on read; nothing was rewritten (ADR-004)
 
 

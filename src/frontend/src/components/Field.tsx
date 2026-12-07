@@ -1,5 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react'
 
+import { DateInput } from './DateInput'
+
 type FieldFrameProps = {
   id: string
   label: string
@@ -53,6 +55,26 @@ type TextFieldProps = Omit<ComponentProps<'input'>, 'id'> & {
 }
 
 export function TextField({ id, label, hint, error, required, ...input }: TextFieldProps) {
+  if (input.type === 'date') {
+    // Shown as dd/mm/yyyy whatever the browser's locale (DateInput).
+    const { value, ...rest } = input
+    delete rest.type
+    return (
+      <FieldFrame id={id} label={label} required={required} hint={hint} error={error}>
+        {(describedBy) => (
+          <DateInput
+            id={id}
+            name={id}
+            aria-required={required || undefined}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={describedBy}
+            {...rest}
+            value={String(value ?? '')}
+          />
+        )}
+      </FieldFrame>
+    )
+  }
   return (
     <FieldFrame id={id} label={label} required={required} hint={hint} error={error}>
       {(describedBy) => (

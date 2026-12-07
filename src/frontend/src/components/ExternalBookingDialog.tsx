@@ -10,6 +10,7 @@ import { useApiData } from '../api/useApiData'
 import { useAuth } from '../auth/context'
 import { dateLabel, formatVnd, isIsoDate, timeOf, venueToday } from '../lib/format'
 import { fieldMessages, generalMessage } from '../lib/messages'
+import { HEADCOUNT_MAX } from '../lib/validation'
 import { Dialog } from './Dialog'
 import { FormMessage, SelectField, TextField } from './Field'
 import { LoadError } from './LoadError'
@@ -64,7 +65,7 @@ export function ExternalBookingDialog({ courts, day, initialCourt, onClose, onCh
   const endings = startIndex < 0 ? [] : slots.slice(startIndex, endIndex < 0 ? undefined : endIndex)
   const canContinue = endings.some((slot) => slot.end === end) && !availability.refreshing
   const count = Number(headcount)
-  const canConfirm = customerName.trim() !== '' && Number.isInteger(count) && count >= 1 && count <= 32767
+  const canConfirm = customerName.trim() !== '' && Number.isInteger(count) && count >= 1 && count <= HEADCOUNT_MAX
   const seconds = attempt ? Math.max(0, Math.ceil((Date.parse(attempt.quote.expires_at) -
     Date.parse(attempt.quote.server_time) - elapsed) / 1000)) : 0
 
@@ -206,7 +207,7 @@ export function ExternalBookingDialog({ courts, day, initialCourt, onClose, onCh
                 <option value={item} key={item}>{SOURCE_NAMES[item]}</option>,
               )}
             </SelectField>
-            <TextField id="external-headcount" label="Số người" required type="number" min={1} max={32767} step={1}
+            <TextField id="external-headcount" label="Số người" required type="number" min={1} max={HEADCOUNT_MAX} step={1}
               value={headcount} onChange={(e) => setHeadcount(e.target.value)} disabled={pending} />
           </div>
           <div className="booking-notice booking-notice--info">

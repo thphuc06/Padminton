@@ -78,11 +78,6 @@ export type ExternalBooking = Booking & {
   canceled_by_name: string | null
 }
 
-export function fetchExternalBookings(day: string | null, token: string | null, signal: AbortSignal) {
-  const search = day ? '?date=' + encodeURIComponent(day) : ''
-  return apiRequest<{ date: string; bookings: ExternalBooking[] }>('/bookings/external' + search, { token, signal })
-}
-
 export function fetchBooking(id: number, token: string | null, signal: AbortSignal) {
   return apiRequest<Booking>('/bookings/' + id, { token, signal })
 }
