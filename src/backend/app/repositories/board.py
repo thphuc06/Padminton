@@ -11,7 +11,7 @@ from sqlalchemy import text
 
 from app.domain.recruitment import PostRecord
 from app.domain.recruitment_board import BoardQuery, BoardSort, SortOrder
-from app.repositories.posts import _SELECT_POSTS, SqlPostRepository
+from app.repositories.posts import POST_SELECT, SqlPostRepository
 
 # BR-19, "accepting requests": a valid hold or a booked court, places left, not started yet.
 _ACCEPTING = (
@@ -54,7 +54,7 @@ class SqlBoardRepository(SqlPostRepository):
                 conditions.append(condition)
                 params[name] = int(value) if name == "skill" else value
         statement = text(
-            f"{_SELECT_POSTS} where {' and '.join(conditions)}"
+            f"{POST_SELECT} where {' and '.join(conditions)}"
             f" order by {_ORDER_BY[query.sort, query.order]}"
         )
         return self._with_images(self._connection.execute(statement, params).all())
