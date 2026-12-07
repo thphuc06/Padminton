@@ -40,7 +40,7 @@ function PostNotFound() {
 }
 
 function MatchDetails({ postId }: { postId: number }) {
-  const { status, getToken, signOut } = useAuth()
+  const { status, profile, getToken, signOut } = useAuth()
   const location = useLocation()
   const board = (location.state as { board?: string } | null)?.board
   const signedIn = status === 'signed_in'
@@ -50,7 +50,7 @@ function MatchDetails({ postId }: { postId: number }) {
     async (signal: AbortSignal) => fetchPost(postId, signedIn ? await getToken() : null, signal),
     [postId, signedIn, getToken],
   )
-  const data = useApiData(`post:${postId}:${signedIn ? 'user' : 'guest'}`, load)
+  const data = useApiData(`post:${postId}:${profile?.id ?? 'guest'}`, load)
   const { reload } = data
   // UC-09 E1: a post that has just become Full or Closed shows its new status.
   useAutoRefresh(reload)
@@ -109,7 +109,7 @@ function MatchDetails({ postId }: { postId: number }) {
               <SessionCard post={post} />
               {(post.description || post.images.length > 0) && <AboutCard post={post} />}
             </div>
-            <JoinPanel post={post} />
+            <JoinPanel post={post} onPostChange={reload} />
           </div>
         </>
       )}

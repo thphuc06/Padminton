@@ -179,10 +179,10 @@ test('the server checks the image bytes; a refused post keeps the form (NFR-03, 
   // Only that one post exists: the refused attempt left no post and no hold.
   await page.goto('/my-matches')
   await expect(page.getByText('1 kèo')).toBeVisible()
-  // M-05: the tab of sent requests (F08) lives in the URL.
+  // M-05: a player with no requests sees the empty state in the requested tab.
   await page.getByRole('link', { name: 'Yêu cầu đã gửi' }).click()
   await expect(page).toHaveURL(/\/my-matches\?tab=requests$/)
-  await expect(page.getByText('M-05 · F08')).toBeVisible()
+  await expect(page.getByText('Bạn chưa gửi yêu cầu tham gia nào.')).toBeVisible()
   await page.getByRole('link', { name: 'Kèo tôi làm chủ' }).click()
   await expect(page.getByText('1 kèo')).toBeVisible()
 })

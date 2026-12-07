@@ -22,7 +22,7 @@ from app.domain.recruitment import (
 )
 from app.services.ports import NewPostImage
 
-_SELECT_POSTS = (
+POST_SELECT = (
     "select p.id, p.claim_id, p.title, p.description, p.skill_min, p.skill_max,"
     "       p.host_group_headcount, p.additional_places, p.approved_headcount,"
     "       p.created_at, p.updated_at,"
@@ -36,9 +36,9 @@ _SELECT_POSTS = (
     " join public.user_profiles u on u.id = c.owner_id"
     " left join public.bookings b on b.claim_id = c.id"
 )
-_SELECT_POST = text(_SELECT_POSTS + " where p.id = :id")
+_SELECT_POST = text(POST_SELECT + " where p.id = :id")
 _SELECT_HOST_POSTS = text(
-    _SELECT_POSTS + " where c.owner_id = :host_id order by lower(c.period) desc, p.id desc"
+    POST_SELECT + " where c.owner_id = :host_id order by lower(c.period) desc, p.id desc"
 )
 _SELECT_IMAGES = text(
     "select id, post_id, position, storage_path from public.post_images"
@@ -101,7 +101,7 @@ def _details_params(details: PostDetails) -> dict[str, object]:
     }
 
 
-def _record(row: Row, images: tuple[PostImage, ...]) -> PostRecord:
+def post_from_row(row: Row, images: tuple[PostImage, ...]) -> PostRecord:
     return PostRecord(
         id=row.id,
         host_id=row.host_id,
@@ -145,7 +145,7 @@ class SqlPostRepository:
             images[image.post_id].append(
                 PostImage(id=image.id, position=image.position, path=image.storage_path)
             )
-        return [_record(row, tuple(images[row.id])) for row in rows]
+        return [post_from_row(row, tuple(images[row.id])) for row in rows]
 
     def insert_post(self, claim_id: int, details: PostDetails, created_at: datetime) -> int:
         return self._connection.execute(
@@ -205,6 +205,12 @@ class SqlPostRepository:
             return self._connection.execute(_INVALIDATE_ALL, params).rowcount
         params.update(low=int(outside.low), high=int(outside.high))
         return self._connection.execute(_INVALIDATE_OUTSIDE, params).rowcount
+
+    def set_approved_headcount(self, post_id: int, count: int) -> None:
+        self._connection.execute(
+            text("update public.recruitment_posts set approved_headcount = :count where id = :id"),
+            {"id": post_id, "count": count},
+        )
 
     def raise_booking_headcount(self, claim_id: int, headcount: int) -> None:
         self._connection.execute(_RAISE_HEADCOUNT, {"claim_id": claim_id, "headcount": headcount})

@@ -14,7 +14,8 @@ from uuid import UUID
 from app.domain.account import AccountProfile, Registration
 from app.domain.booking import Booking, SoftLock
 from app.domain.claims import NewClaim
-from app.domain.enums import ClaimKind, Role, SkillLevel
+from app.domain.enums import ClaimKind, JoinRequestStatus, Role, SkillLevel
+from app.domain.join_request import JoinDetails, JoinRequest
 from app.domain.recruitment import PostDetails, PostRecord, SkillRange
 from app.domain.recruitment_board import BoardQuery
 from app.domain.schedule import CourtOccupancy
@@ -236,9 +237,35 @@ class PostRepository(Protocol):
         `outside` (BR-22), or every Pending request when `outside` is None (FR-46)."""
         ...
 
+    def set_approved_headcount(self, post_id: int, count: int) -> None: ...
+
     def raise_booking_headcount(self, claim_id: int, headcount: int) -> None:
         """Set the linked booking's headcount to at least this value (BR-18)."""
         ...
+
+
+class JoinRequestRepository(Protocol):
+    def existing_status(self, post_id: int, owner_id: UUID) -> JoinRequestStatus | None: ...
+
+    def insert(self, post_id: int, owner_id: UUID, details: JoinDetails, now: datetime) -> None: ...
+
+    def list_owned(
+        self,
+        owner_id: UUID,
+        post_id: int | None,
+        now: datetime,
+    ) -> list[JoinRequest]: ...
+
+    def list_for_post(self, post_id: int, now: datetime) -> list[JoinRequest]: ...
+
+    def get_for_decision(
+        self,
+        post_id: int,
+        request_id: int,
+        now: datetime,
+    ) -> JoinRequest | None: ...
+
+    def decide(self, request_id: int, status: JoinRequestStatus, now: datetime) -> None: ...
 
 
 class BoardRepository(Protocol):

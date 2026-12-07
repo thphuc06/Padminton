@@ -9,6 +9,7 @@ import { ClockIcon, CourtIcon, UsersIcon } from '../components/Icons'
 import { LoadError } from '../components/LoadError'
 import { LoadingState } from '../components/LoadingState'
 import { PostStatus } from '../components/PostStatus'
+import { SentJoinRequests } from '../components/SentJoinRequests'
 import { dateTimeLabel, shortDateLabel, timeOf, venueDateOf } from '../lib/format'
 import { useAutoRefresh } from '../lib/useAutoRefresh'
 import { usePageTitle } from '../lib/usePageTitle'
@@ -41,7 +42,7 @@ export function MyMatchesPage() {
           Yêu cầu đã gửi
         </Link>
       </nav>
-      {tab === 'hosted' ? <HostedMatches /> : <SentRequests />}
+      {tab === 'hosted' ? <HostedMatches /> : <SentJoinRequests />}
     </section>
   )
 }
@@ -127,15 +128,5 @@ function MatchCard({ post }: { post: Post }) {
         Quản lý kèo<span className="visually-hidden"> {post.title}</span>
       </Link>
     </li>
-  )
-}
-
-function SentRequests() {
-  return (
-    <div className="placeholder card">
-      <p className="placeholder__tag">M-05 · F08</p>
-      <p>Các yêu cầu tham gia bạn đã gửi và trạng thái của từng yêu cầu sẽ hiển thị ở đây.</p>
-      <p className="muted">Phần này đang được phát triển và sẽ có trong bản cập nhật tới.</p>
-    </div>
   )
 }
