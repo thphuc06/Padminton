@@ -5,14 +5,16 @@ Repositories and adapters implement them; unit tests replace them with in-memory
 """
 
 from collections.abc import Sequence
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, Protocol
 from uuid import UUID
 
 from app.domain.account import AccountProfile, Registration
+from app.domain.booking import Booking, SoftLock
 from app.domain.claims import NewClaim
-from app.domain.enums import Role, SkillLevel
+from app.domain.enums import ClaimKind, Role, SkillLevel
 from app.domain.recruitment import PostDetails, PostRecord, SkillRange
 from app.domain.schedule import CourtOccupancy
 from app.domain.venue import Court, VenueConfig
@@ -115,6 +117,28 @@ class ClaimStore(Protocol):
         """Recruitment holds of this owner that still block their interval (BR-09)."""
         ...
 
+    def convert_to_booking(self, claim_id: int, kind: ClaimKind, now: datetime) -> bool:
+        """Promote one locked, still-valid claim without changing its court or interval."""
+        ...
+
+    def release_soft_lock(self, claim_id: int, now: datetime) -> None:
+        """Close the locked attempt, distinguishing release from natural expiry."""
+        ...
+
+
+class BookingAttemptExists(Exception):
+    """Another request already inserted the unique operation ID."""
+
+
+class BookingRepository(Protocol):
+    def find_lock(self, operation_id: UUID) -> SoftLock | None: ...
+
+    def add_direct_lock(self, claim_id: int, operation_id: UUID) -> None: ...
+
+    def confirm(self, lock: SoftLock, headcount: int, total: int, now: datetime) -> Booking: ...
+
+    def list_for_player(self, owner_id: UUID) -> list[Booking]: ...
+
 
 VenueLockMode = Literal["share", "update"]
 
@@ -135,6 +159,12 @@ class UnitOfWork(Protocol):
 
     def lock_post(self, post_id: int) -> bool:
         """Lock one recruitment post; False when it does not exist."""
+        ...
+
+    def lock_claim(self, claim_id: int) -> None: ...
+
+    def savepoint(self) -> AbstractContextManager[None]:
+        """Roll back a set of dependent writes without discarding the whole request."""
         ...
 
 

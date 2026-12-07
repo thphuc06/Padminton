@@ -7,13 +7,15 @@ export class ApiError extends Error {
   readonly status: number
   readonly code: string
   readonly fields: FieldIssue[]
+  readonly details?: Record<string, unknown>
 
-  constructor(status: number, code: string, message: string, fields: FieldIssue[] = []) {
+  constructor(status: number, code: string, message: string, fields: FieldIssue[] = [], details?: Record<string, unknown>) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
     this.fields = fields
+    this.details = details
   }
 }
 
@@ -56,11 +58,12 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const payload: unknown = await response.json().catch(() => null)
   if (response.ok) return payload as T
 
-  const error = (payload as { error?: Partial<ApiError> } | null)?.error
+  const error = (payload as { error?: Record<string, unknown> } | null)?.error
   throw new ApiError(
     response.status,
     typeof error?.code === 'string' ? error.code : 'http_error',
     typeof error?.message === 'string' ? error.message : `HTTP ${response.status}`,
     Array.isArray(error?.fields) ? (error.fields as FieldIssue[]) : [],
+    error,
   )
 }

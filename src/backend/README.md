@@ -81,6 +81,10 @@ claim_id = claims.place(NewClaim(...), now)
 | GET | `/venue` | public | FR-07 (hours, time zone, slot length, base and peak prices) |
 | GET | `/courts` | public | FR-07 (courts and their status) |
 | GET | `/courts/{court_id}` | public | FR-07 (one court; `404` if unknown) |
+| PUT | `/booking-attempts/{operation_id}` | player | UC-05/UC-14: start or resume a direct booking attempt with its original expiry |
+| POST | `/booking-attempts/{lock_id}/confirm` | player, owner | UC-05: confirm with operation ID, headcount and accepted total. A changed price returns `409 price_changed` with `error.quote`. |
+| DELETE | `/booking-attempts/{operation_id}/{lock_id}` | player, owner | UC-05 A1: release an unconfirmed attempt |
+| GET | `/bookings/me` | player | FR-14: the caller's bookings in start-time order |
 | GET | `/schedule?date=&court_id=` | public | UC-04, FR-08–FR-09 (one label per slot; `date` defaults to today in Asia/Ho_Chi_Minh, `court_id` to every court) |
 | POST | `/posts` | player | UC-08 (multipart; creates the post and its hold together; `201`) |
 | GET | `/holds/preview?court_id=&start=&end=` | player | M-03 (hold deadline and price the post would get now; writes nothing) |

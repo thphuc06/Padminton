@@ -56,12 +56,12 @@ const VENUE_DATE = new Intl.DateTimeFormat('en-CA', {
  * picker; every slot label comes from the server clock (NFR-07).
  */
 export function venueToday(): string {
-  return VENUE_DATE.format(new Date())
+  return venueDateOf(new Date())
 }
 
-/** The venue date (YYYY-MM-DD) of an ISO instant, whatever the browser's time zone is. */
-export function venueDateOf(iso: string): string {
-  return VENUE_DATE.format(new Date(iso))
+/** Calendar date of an instant in the venue time zone. */
+export function venueDateOf(instant: string | Date): string {
+  return VENUE_DATE.format(new Date(instant))
 }
 
 /** The calendar date `days` after an ISO date (negative goes back). */
