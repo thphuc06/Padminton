@@ -12,7 +12,7 @@ from typing import Literal, Protocol
 from uuid import UUID
 
 from app.domain.account import AccountProfile, Registration
-from app.domain.booking import Booking, SoftLock
+from app.domain.booking import Booking, ExternalCustomer, LockOperation, SoftLock
 from app.domain.claims import NewClaim
 from app.domain.enums import ClaimKind, Role, SkillLevel
 from app.domain.recruitment import PostDetails, PostRecord, SkillRange
@@ -137,9 +137,16 @@ class BookingAttemptExists(Exception):
 class BookingRepository(Protocol):
     def find_lock(self, operation_id: UUID) -> SoftLock | None: ...
 
-    def add_direct_lock(self, claim_id: int, operation_id: UUID) -> None: ...
+    def add_lock(self, claim_id: int, operation_id: UUID, operation: LockOperation) -> None: ...
 
-    def confirm(self, lock: SoftLock, headcount: int, total: int, now: datetime) -> Booking: ...
+    def confirm(
+        self,
+        lock: SoftLock,
+        headcount: int,
+        total: int,
+        now: datetime,
+        customer: ExternalCustomer | None,
+    ) -> Booking: ...
 
     def list_for_player(self, owner_id: UUID) -> list[Booking]: ...
 

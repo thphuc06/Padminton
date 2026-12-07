@@ -826,6 +826,45 @@ a {
   color: var(--color-primary);
 }
 
+.venue-bar__pricing {
+  flex-basis: 100%;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.venue-bar__prices {
+  display: grid;
+  gap: 0.5rem;
+  width: min(100%, 26rem);
+  min-width: 0;
+  margin: 0;
+}
+
+.venue-bar__price {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.venue-bar__periods {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.3rem;
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+.venue-bar__periods > span {
+  white-space: nowrap;
+}
+
+.venue-bar__price dd {
+  margin: 0;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .filters {
   display: grid;
   gap: 1rem;
@@ -2119,3 +2158,191 @@ button.tabs__tab[aria-pressed='true'] {
 .booking-details div + div { border-top: 1px solid var(--color-border); }
 .booking-details dt { color: var(--color-muted); }
 .booking-details dd { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
+
+/* Facility administration (PA3, A-01 to A-05). */
+.admin-brand-note {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.admin-nav-icon { width: 1rem; height: 1rem; flex: none; }
+
+.app--admin {
+  --content-width: 1440px;
+}
+
+.app--admin .main-nav__link {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.admin-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.85rem;
+  margin-bottom: 1.5rem;
+}
+
+.admin-heading .page__lead { margin-bottom: 0; }
+.admin-heading .button { flex: none; }
+.admin-form { display: grid; gap: 1rem; }
+.admin-form-grid, .admin-hours {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.admin-hours { padding: 1.25rem; max-width: 40rem; }
+.app--admin .form-message { margin-bottom: 1rem; }
+.admin-form .form-message { margin-bottom: 0; }
+.admin-form .booking-actions { margin-top: 0; }
+.admin-cell-note {
+  display: block;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.admin-inline-actions, .admin-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.admin-tag {
+  display: inline-block;
+  padding: 0.2rem 0.65rem;
+  background: var(--color-off-soft);
+  color: var(--color-muted);
+  border-radius: 1rem;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+.admin-tag--available, .admin-tag--active {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+.admin-tag--booked { background: var(--color-info-soft); color: var(--color-info); }
+.admin-tag--held { background: var(--color-warning-soft); color: var(--color-warning); }
+
+.admin-schedule-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.85rem 1.25rem;
+  margin-bottom: 1rem;
+}
+.admin-schedule-filters > .field { margin-bottom: 0; }
+.admin-legend { margin-bottom: 0.75rem; }
+.admin-empty { padding: 1rem; margin-top: 1rem; }
+
+.admin-grid-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.admin-grid {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.admin-grid__court-col { width: 6.5rem; }
+
+.admin-grid th {
+  padding: 0.65rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.admin-grid thead { background: var(--color-off-soft); }
+.admin-grid th:first-child {
+  position: sticky;
+  left: 0;
+  text-align: left;
+  background: var(--color-surface);
+  box-shadow: 1px 0 var(--color-border);
+  z-index: 1;
+  min-width: 6.5rem;
+  max-width: 10rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.admin-grid thead th:first-child { background: var(--color-off-soft); }
+.admin-grid th small { display: block; color: var(--color-muted); font-weight: normal; }
+.admin-grid tbody tr { border-top: 1px solid var(--color-border); }
+.admin-grid__slot {
+  height: 3.6rem;
+  padding: 3px;
+  border-left: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+.admin-grid__slot--unavailable { background: var(--color-off-soft); }
+
+.admin-grid__event {
+  display: grid;
+  align-content: center;
+  gap: 0.1rem;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.25rem 0.35rem;
+  border: 0;
+  border-left: 3px solid currentColor;
+  border-radius: var(--radius-small);
+  text-align: left;
+  color: var(--color-info);
+  background: var(--color-info-soft);
+  font: inherit;
+}
+.admin-grid__event strong, .admin-grid__event span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.admin-grid__event { cursor: pointer; }
+button.admin-grid__event:hover { text-decoration: underline; }
+.admin-grid__slot--held .admin-grid__event {
+  color: var(--color-warning);
+  background: var(--color-warning-soft);
+}
+.admin-records { display: grid; gap: 1rem; margin-top: 1.5rem; }
+.admin-group-title { margin-bottom: 0.55rem; font-size: 1.1rem; }
+
+@media (min-width: 900px) {
+  .app--admin { --admin-sidebar: 14.5rem; padding-left: var(--admin-sidebar); }
+  .app--admin .site-header {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: var(--admin-sidebar);
+    border: 0;
+    border-right: 1px solid var(--color-border);
+  }
+  .app--admin .site-header__inner {
+    height: 100%;
+    flex-flow: column nowrap;
+    align-items: stretch;
+    padding: 1.5rem 1rem;
+  }
+  .app--admin .brand { padding: 0.15rem 0.55rem 1rem; }
+  .app--admin .main-nav ul { flex-direction: column; }
+  .app--admin .main-nav__link { padding: 0.75rem; }
+  .app--admin .main-nav__link[aria-current] { color: white; background: var(--color-primary); }
+  .app--admin .site-header__account { margin: auto 0 0; width: 100%; }
+  .app--admin .site-header__account .account-menu__panel { inset: auto auto 100% 0; }
+  .app--admin .site-main { padding: 2rem clamp(1.25rem, 3vw, 2.5rem) 3rem; }
+  .app--admin .site-footer { padding-inline: clamp(1.25rem, 3vw, 2.5rem); }
+}
+
+@media (max-width: 620px) {
+  .admin-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .admin-grid-scroll { display: none; }
+}

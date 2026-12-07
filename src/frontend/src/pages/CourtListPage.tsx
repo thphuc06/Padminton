@@ -10,7 +10,7 @@ import { LoadError } from '../components/LoadError'
 import { LoadingState } from '../components/LoadingState'
 import { formatVnd, isIsoDate, venueToday } from '../lib/format'
 import { usePageTitle } from '../lib/usePageTitle'
-import { DAY_PARTS, dayPartLabel, inDayPart, isDayPart, priceRange, priceRows, slotUnit, type DayPart } from '../lib/venue'
+import { DAY_PARTS, dayPartLabel, inDayPart, isDayPart, priceRange, priceRows, slotUnit, venueAddress, type DayPart } from '../lib/venue'
 import { courtUrl } from '../routes'
 
 /**
@@ -121,7 +121,7 @@ function VenueSummary({ venue }: { venue: Venue }) {
     <ul className="venue-bar card" aria-label="Thông tin cơ sở">
       <li>
         <MapPinIcon className="inline-icon" />
-        <span>{venue.address}</span>
+        <span>{venueAddress(venue)}</span>
       </li>
       <li>
         <ClockIcon className="inline-icon" />
@@ -130,19 +130,26 @@ function VenueSummary({ venue }: { venue: Venue }) {
         </span>
       </li>
       <li>
-        <TagIcon className="inline-icon" />
-        <span>
-          {rows
-            .map(
-              (row) =>
-                `${row.kind === 'base' ? 'Giờ thường' : `Cao điểm ${row.periods.join(', ')}`} ${formatVnd(row.price)}/${slotUnit(venue)}`,
-            )
-            .join(' · ')}
-        </span>
-      </li>
-      <li>
         <InfoIcon className="inline-icon" />
         <span>Thanh toán tại sân – không thanh toán online</span>
+      </li>
+      <li className="venue-bar__pricing">
+        <TagIcon className="inline-icon" />
+        <dl className="venue-bar__prices" aria-label="Giá sân">
+          {rows.map((row) => (
+            <div key={`${row.kind}-${row.price}`} className="venue-bar__price">
+              <dt>
+                {row.kind === 'base' ? 'Giờ thường' : 'Cao điểm'}
+                <span className="venue-bar__periods">
+                  {row.periods.map((period, index) => (
+                    <span key={period}>{period}{index < row.periods.length - 1 ? ', ' : ''}</span>
+                  ))}
+                </span>
+              </dt>
+              <dd>{formatVnd(row.price)}/{slotUnit(venue)}</dd>
+            </div>
+          ))}
+        </dl>
       </li>
     </ul>
   )

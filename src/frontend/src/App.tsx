@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router'
 import { RequireAuth } from './auth/RequireAuth'
 import { Layout } from './components/Layout'
 import { AdminSchedulePage } from './pages/AdminSchedulePage'
+import { AdminCourtsPage, AdminHoursPage, AdminPricesPage } from './pages/AdminSettingsPages'
 import { AuthPage } from './pages/AuthPage'
 import { BookingPage } from './pages/BookingPage'
 import { MyBookingsPage } from './pages/MyBookingsPage'
@@ -94,12 +95,7 @@ function App() {
           path={PATHS.admin}
           element={
             <RequireAuth role="admin">
-              <PlaceholderPage
-                title="Quản lý sân"
-                screen="A-01 Quản lý sân"
-                feature="F05"
-                description="Thêm, sửa sân và chuyển trạng thái Hoạt động / Tạm ngưng."
-              />
+              <AdminCourtsPage />
             </RequireAuth>
           }
         />
@@ -107,12 +103,7 @@ function App() {
           path={PATHS.adminHours}
           element={
             <RequireAuth role="admin">
-              <PlaceholderPage
-                title="Giờ mở cửa"
-                screen="A-03 Giờ mở cửa"
-                feature="F05"
-                description="Đặt giờ mở và đóng cửa áp dụng cho mọi sân."
-              />
+              <AdminHoursPage />
             </RequireAuth>
           }
         />
@@ -120,12 +111,7 @@ function App() {
           path={PATHS.adminPrices}
           element={
             <RequireAuth role="admin">
-              <PlaceholderPage
-                title="Bảng giá"
-                screen="A-04 Bảng giá"
-                feature="F05"
-                description="Giá cơ bản và giá giờ cao điểm theo khung giờ trong ngày."
-              />
+              <AdminPricesPage />
             </RequireAuth>
           }
         />

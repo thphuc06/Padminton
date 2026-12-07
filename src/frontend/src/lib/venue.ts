@@ -1,8 +1,13 @@
 import type { Slot, Venue } from '../api/courts'
 import { timeOf } from './format'
 
-// Price list and time-of-day helpers for G-01 and G-02 (FR-07, FR-24, BR-05). The server is the
+// Display helpers for G-01 and G-02 (FR-07, FR-24, BR-05). The server is the
 // authority for every price: these only describe the list it returned.
+
+export function venueAddress(venue: Venue): string {
+  // Earlier seeds included a note in the address itself.
+  return venue.address.replace(/ \(fictional address\)$/, '')
+}
 
 function minutes(hhmm: string): number {
   const [hours, mins] = hhmm.split(':').map(Number)

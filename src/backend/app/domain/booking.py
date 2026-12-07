@@ -26,6 +26,13 @@ class LockOperation(StrEnum):
 
 
 @dataclass(frozen=True)
+class ExternalCustomer:
+    source: BookingSource
+    name: str
+    contact: str | None
+
+
+@dataclass(frozen=True)
 class SoftLock:
     id: int
     operation_id: UUID
@@ -67,6 +74,7 @@ class Booking:
     customer_contact: str | None
     entered_by_name: str
     canceled_by_name: str | None
+    owner_phone: str | None = None
 
     def can_cancel(self, now: datetime, cutoff: timedelta) -> bool:
         return self.status is ClaimStatus.ACTIVE and now <= self.start - cutoff
