@@ -66,7 +66,7 @@ export function CourtListPage() {
         <VenueSummary venue={venue.data} />
       ) : null}
 
-      <div className="filters" role="search" aria-label="Lọc sân">
+      <div className="filters filters--courts" role="search" aria-label="Lọc sân">
         <DateField
           id="court-list-date"
           value={shownDate}

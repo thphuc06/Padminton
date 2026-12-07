@@ -7,6 +7,7 @@ import { useApiData } from '../api/useApiData'
 import { useAuth } from '../auth/context'
 import { Dialog } from '../components/Dialog'
 import { FormMessage } from '../components/Field'
+import { HostJoinRequests } from '../components/HostJoinRequests'
 import { ChevronRightIcon, ClockIcon, CourtIcon, InfoIcon, PencilIcon, UsersIcon } from '../components/Icons'
 import { ImagePicker } from '../components/ImagePicker'
 import { LoadError } from '../components/LoadError'
@@ -51,7 +52,7 @@ function MatchNotFound() {
 type Notice = 'created' | 'saved'
 
 function HostMatch({ postId }: { postId: number }) {
-  const { getToken, signOut } = useAuth()
+  const { getToken, signOut, profile } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -63,7 +64,7 @@ function HostMatch({ postId }: { postId: number }) {
     },
     [getToken, postId],
   )
-  const data = useApiData(`post:${postId}`, load)
+  const data = useApiData(`post:${postId}:${profile?.id ?? ''}`, load)
   const { reload } = data
   const [editing, setEditing] = useState(false)
   // An edit is being sent: the Edit match modal stays open until its result is shown.
@@ -156,16 +157,9 @@ function HostMatch({ postId }: { postId: number }) {
           {notice === 'saved' && <FormMessage kind="success">Đã lưu thay đổi của kèo.</FormMessage>}
 
           <div className="match-layout match-layout--detail">
-            <MatchDetails post={post} />
+            <HostJoinRequests postId={post.id} updatedAt={post.updated_at} onChanged={reload} />
             <div className="match-side">
-              <section className="card placeholder" aria-labelledby="requests-title">
-                <h2 id="requests-title" className="card__title">
-                  Yêu cầu tham gia
-                </h2>
-                <p className="placeholder__tag">M-04 · F08</p>
-                <p>Danh sách yêu cầu tham gia sẽ hiển thị ở đây để bạn duyệt hoặc từ chối từng yêu cầu.</p>
-                <p className="muted">Phần này đang được phát triển và sẽ có trong bản cập nhật tới.</p>
-              </section>
+              <MatchDetails post={post} />
               <section className="card placeholder" aria-labelledby="confirm-title">
                 <h2 id="confirm-title" className="card__title">
                   Xác nhận đặt sân

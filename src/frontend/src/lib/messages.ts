@@ -6,6 +6,19 @@ import { ApiError, type FieldIssue } from '../api/client'
 const PASSWORD_RULE = 'Mật khẩu cần ít nhất 8 ký tự, có cả chữ và số.'
 
 const FIELD_MESSAGES: Record<string, Record<string, string>> = {
+  group_size: {
+    invalid_group_size: 'Số người trong nhóm phải từ 1 đến số chỗ còn lại.',
+    int_type: 'Vui lòng nhập số nguyên.',
+    greater_than_equal: 'Nhóm phải có ít nhất 1 người.',
+  },
+  group_skill_min: {
+    invalid_group_skill: 'Vui lòng chọn khoảng trình độ hợp lệ.',
+    join_skill_outside: 'Trình độ hồ sơ và khoảng trình độ nhóm phải nằm trong mức kèo nhận.',
+  },
+  message: {
+    join_message_too_long: 'Lời nhắn tối đa 200 ký tự.',
+    join_message_invalid: 'Lời nhắn có ký tự không hợp lệ.',
+  },
   email: {
     required: 'Vui lòng nhập email.',
     invalid_format: 'Email không hợp lệ. Ví dụ: ten@example.com',
@@ -117,6 +130,14 @@ export function generalMessage(error: unknown): string {
       return 'Bạn không có quyền thực hiện thao tác này.'
     case 'invalid_input':
       return 'Vui lòng kiểm tra lại các ô được đánh dấu.'
+    case 'join_request_exists':
+      return 'Bạn đã gửi yêu cầu tham gia kèo này.'
+    case 'join_request_rejected':
+      return 'Bạn không thể gửi lại yêu cầu sau khi bị chủ kèo từ chối.'
+    case 'recruitment_unavailable':
+      return 'Kèo hiện không nhận thêm yêu cầu tham gia.'
+    case 'insufficient_places':
+      return 'Số chỗ còn lại không đủ cho cả nhóm. Yêu cầu vẫn chờ duyệt.'
     // F06 recruitment posts
     case 'interval_taken':
       return 'Khung giờ này vừa được người khác giữ hoặc đặt. Vui lòng chọn khung giờ khác.'
