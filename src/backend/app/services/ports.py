@@ -150,6 +150,14 @@ class BookingRepository(Protocol):
         customer: ExternalCustomer | None,
     ) -> Booking: ...
 
+    def confirm_conversion(
+        self, claim_id: int, headcount: int, total: int, now: datetime
+    ) -> Booking:
+        """F09: the booking row of a hold just converted in place (same claim id, BR-15).
+
+        No soft lock is involved, so no soft_locks row is touched (FR-48)."""
+        ...
+
     def list_for_player(self, owner_id: UUID) -> list[Booking]: ...
 
     def list_external(self, start: datetime, end: datetime) -> list[Booking]: ...

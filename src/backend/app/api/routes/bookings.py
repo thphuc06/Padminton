@@ -1,10 +1,10 @@
-"""Direct booking and cancellation endpoints (UC-05 and UC-06)."""
+"""Direct booking, hold conversion and cancellation endpoints (UC-05, UC-15, UC-06)."""
 
 from datetime import date, datetime, time, timedelta
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Path, Query
+from fastapi import APIRouter, Depends, Path, Query, Response
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from app.api.deps import (
@@ -16,7 +16,7 @@ from app.api.deps import (
 )
 from app.core.clock import Clock, get_clock
 from app.domain.access_policy import AccessPolicy
-from app.domain.booking import MAX_HEADCOUNT, Booking, BookingQuote, BookingSource
+from app.domain.booking import MAX_HEADCOUNT, Booking, BookingQuote, BookingSource, HoldQuote
 from app.domain.enums import ClaimStatus
 from app.domain.policy_parameters import PolicyParameters, get_policy_parameters
 from app.domain.timezone import BUSINESS_TZ
@@ -280,3 +280,88 @@ def cancel_booking(
     return BookingOut.of(
         service.cancel_booking(actor, booking_id), clock.now(), policy.cancellation_cutoff
     )
+
+
+# --- F09: confirm a recruitment post's hold as its court booking (UC-15) -------------------
+
+PostId = Annotated[int, Path(gt=0, le=2**63 - 1)]
+
+
+class HoldQuoteOut(BaseModel):
+    post_id: int
+    court_id: int
+    court_name: str
+    start: datetime
+    end: datetime
+    slot_prices: tuple[int, ...]
+    peak_slots: tuple[bool, ...]
+    total: int
+    min_headcount: int  # h + q, also the prefilled headcount (FR-47, BR-18)
+    hold_expires_at: datetime
+    cancellation_deadline: datetime
+    server_time: datetime
+
+    @classmethod
+    def of(cls, quote: HoldQuote) -> "HoldQuoteOut":
+        return cls(
+            post_id=quote.post_id,
+            court_id=quote.court_id,
+            court_name=quote.court_name,
+            start=quote.price.start.astimezone(BUSINESS_TZ),
+            end=quote.price.end.astimezone(BUSINESS_TZ),
+            slot_prices=quote.price.slot_prices,
+            peak_slots=quote.price.peak_slots,
+            total=quote.price.total,
+            min_headcount=quote.min_headcount,
+            hold_expires_at=quote.expires_at.astimezone(BUSINESS_TZ),
+            cancellation_deadline=quote.cancellation_deadline.astimezone(BUSINESS_TZ),
+            server_time=quote.server_time.astimezone(BUSINESS_TZ),
+        )
+
+
+class ConvertHoldIn(BaseModel):
+    """The exact hold the host confirms, the headcount p and the accepted total (UC-15)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    court_id: Annotated[int, Field(strict=True, gt=0, le=2**63 - 1)]
+    start: AwareDatetime
+    end: AwareDatetime
+    # Checked by the service against h + q and the smallint limit (BR-18).
+    headcount: Annotated[int, Field(strict=True)]
+    accepted_total: Annotated[int, Field(strict=True, gt=0)]
+
+
+@router.get("/posts/{post_id}/booking-quote")
+def hold_quote(actor: CurrentActor, service: BookingServiceDep, post_id: PostId) -> HoldQuoteOut:
+    """UC-15 step 1 (host only): the current quote of the hold and p prefilled as h + q."""
+    return HoldQuoteOut.of(service.hold_quote(actor, post_id))
+
+
+@router.post("/posts/{post_id}/booking", status_code=201)
+def convert_hold(
+    actor: CurrentActor,
+    service: BookingServiceDep,
+    post_id: PostId,
+    body: ConvertHoldIn,
+    response: Response,
+    clock: ClockDep,
+    policy: PolicyDep,
+) -> BookingOut:
+    """UC-15 (host only): replace the post's hold with one linked booking (FR-47-FR-49).
+
+    201 with the new booking; 200 with the same booking when the hold was already converted
+    (AC-46). Nothing is written on any rejection.
+    """
+    booking, created = service.convert_hold(
+        actor,
+        post_id,
+        body.court_id,
+        body.start,
+        body.end,
+        body.headcount,
+        body.accepted_total,
+    )
+    if not created:
+        response.status_code = 200
+    return BookingOut.of(booking, clock.now(), policy.cancellation_cutoff)

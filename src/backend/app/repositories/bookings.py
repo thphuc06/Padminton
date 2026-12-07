@@ -130,6 +130,22 @@ class SqlBookingRepository:
             self._connection.execute(text(_BOOKINGS + " where c.id = :id"), values).one()
         )
 
+    def confirm_conversion(
+        self, claim_id: int, headcount: int, total: int, now: datetime
+    ) -> Booking:
+        values = {"id": claim_id, "headcount": headcount, "total": total, "now": now}
+        self._connection.execute(
+            text(
+                "insert into public.bookings"
+                " (claim_id, source, headcount, total_price, confirmed_at)"
+                " values (:id, 'web', :headcount, :total, :now)"
+            ),
+            values,
+        )
+        return _booking(
+            self._connection.execute(text(_BOOKINGS + " where c.id = :id"), values).one()
+        )
+
     def list_for_player(self, owner_id: UUID) -> list[Booking]:
         query = text(
             _BOOKINGS + " where c.owner_id = :owner and b.source = 'web'"

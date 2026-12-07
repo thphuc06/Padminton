@@ -1,4 +1,5 @@
-"""Direct booking (UC-05), external booking (UC-17) and cancellation (UC-06)."""
+"""Direct booking (UC-05), external booking (UC-17), hold conversion (UC-15, F09) and
+cancellation (UC-06)."""
 
 from datetime import datetime
 from uuid import UUID
@@ -11,6 +12,7 @@ from app.domain.booking import (
     Booking,
     BookingQuote,
     ExternalCustomer,
+    HoldQuote,
     LockOperation,
     SoftLock,
 )
@@ -21,6 +23,8 @@ from app.domain.errors import (
     Conflict,
     FieldError,
     Forbidden,
+    HoldConverted,
+    HoldExpired,
     IntervalTaken,
     InvalidInput,
     LockExpired,
@@ -30,6 +34,7 @@ from app.domain.errors import (
 from app.domain.interval import CourtInterval
 from app.domain.policy_parameters import PolicyParameters
 from app.domain.pricing import PricePolicy
+from app.domain.recruitment import PostRecord
 from app.domain.venue import VenueConfig
 from app.services.claim_service import ClaimService
 from app.services.ports import (
@@ -226,6 +231,114 @@ class BookingService:
         if booking.post_id is not None:
             self._posts.invalidate_pending(booking.post_id, now, outside=None)
         return self._get_booking(booking_id)
+
+    # --- F09: confirm a recruitment post's hold as its court booking (UC-15) ---------------
+
+    def hold_quote(self, actor: Actor, post_id: int) -> HoldQuote:
+        """UC-15 step 1: the current quote of the hold, with p prefilled as h + q (FR-47).
+
+        Read only. The conversion checks everything again (UC-15 step 3)."""
+        self._access.require_role(actor, Role.PLAYER)
+        post = self._posts.get(post_id)
+        if post is None:
+            raise NotFound("Post not found.")
+        self._access.require_owner(actor, post.host_id)
+        now = self._clock.now()
+        if post.claim.kind is ClaimKind.BOOKING:
+            raise HoldConverted("The court of this post is already booked.")
+        expires_at = self._valid_hold_until(post, now)
+        return HoldQuote(
+            post_id=post.id,
+            court_id=post.court_id,
+            court_name=post.court_name,
+            price=self._prices.quote(self._hold_interval(post), self._venue()),
+            min_headcount=self._min_headcount(post),
+            expires_at=expires_at,
+            cancellation_deadline=post.claim.start - self._parameters.cancellation_cutoff,
+            server_time=now,
+        )
+
+    def convert_hold(
+        self,
+        actor: Actor,
+        post_id: int,
+        court_id: int,
+        start: datetime,
+        end: datetime,
+        headcount: int,
+        accepted_total: int,
+    ) -> tuple[Booking, bool]:
+        """UC-15: replace the post's hold with exactly one linked booking (FR-47-FR-49, BR-15).
+
+        Checks follow PA4 DT-3: host (R3), already converted (R4), hold deadline (R5), exact
+        court and interval (R6), p >= h + q (R7), accepted quote (R8). A court suspended after
+        the hold was created does not block the conversion (R2, AC-45e), so UC-14's court
+        checks are not applied: the hold already occupies the interval (ADR-003).
+        Returns the booking and whether it was created now (False for a repeated submission).
+        """
+        self._access.require_role(actor, Role.PLAYER)
+        # Lock order Venue (share) -> Post (PA3 Section 4.2.6): the price and the post are read
+        # under the locks, so a price change or an approval cannot interleave.
+        self._transaction.lock_venue("share")
+        post = self._posts.get(post_id) if self._transaction.lock_post(post_id) else None
+        if post is None:
+            raise NotFound("Post not found.")
+        self._access.require_owner(actor, post.host_id)  # R3, NFR-11
+        if post.claim.kind is ClaimKind.BOOKING:
+            # R4, AC-46: a repeated submission returns the booking already created from this
+            # hold, even after the former deadline or a later cancellation (PA3 Section 4.6).
+            return self._get_booking(post.claim.id), False
+        now = self._clock.now()
+        self._valid_hold_until(post, now)  # R5, AC-47
+        hold = self._hold_interval(post)
+        if court_id != hold.court_id:  # R6, AC-45c
+            raise InvalidInput(
+                [FieldError("court_id", "not_hold_interval", "Use the court of the hold.")]
+            )
+        if (start, end) != (hold.start, hold.end):
+            raise InvalidInput(
+                [FieldError("start", "not_hold_interval", "Use the entire interval of the hold.")]
+            )
+        needed = self._min_headcount(post)  # R7, BR-18
+        if type(headcount) is not int or headcount < needed:
+            raise InvalidInput(
+                [
+                    FieldError(
+                        "headcount",
+                        "below_planned",
+                        f"The headcount must be at least h + q = {needed}.",
+                    )
+                ]
+            )
+        if headcount > MAX_HEADCOUNT:
+            raise InvalidInput(
+                [FieldError("headcount", "out_of_range", "Enter at most 32,767 people.")]
+            )
+        price = self._prices.quote(hold, self._venue())
+        if price.total != accepted_total:  # R8, AC-48
+            raise PriceChanged(price)
+        # BR-15: convert the same claim row in place, no soft lock (FR-48). The update checks
+        # the deadline again in SQL, so the hold cannot expire between the check and the write.
+        if not self._claim_store.convert_to_booking(post.claim.id, ClaimKind.TEMPORARY_HOLD, now):
+            raise HoldExpired("The hold has expired.")
+        return self._bookings.confirm_conversion(post.claim.id, headcount, price.total, now), True
+
+    @staticmethod
+    def _hold_interval(post: PostRecord) -> CourtInterval:
+        return CourtInterval(post.court_id, post.claim.start, post.claim.end)
+
+    @staticmethod
+    def _min_headcount(post: PostRecord) -> int:
+        return post.details.host_group_headcount + post.approved_headcount
+
+    @staticmethod
+    def _valid_hold_until(post: PostRecord, now: datetime) -> datetime:
+        claim = post.claim
+        if claim.status is not ClaimStatus.ACTIVE or claim.expires_at is None:
+            raise HoldExpired("The hold has expired.")
+        if now >= claim.expires_at:  # BR-08: at the deadline the hold no longer counts
+            raise HoldExpired("The hold has expired.")
+        return claim.expires_at
 
     def _get_booking(self, booking_id: int) -> Booking:
         booking = self._bookings.get_booking(booking_id)
