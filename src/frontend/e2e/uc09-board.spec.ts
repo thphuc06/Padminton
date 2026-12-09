@@ -75,6 +75,17 @@ test('a guest filters, sorts and opens a post of the board (UC-09, FR-37, FR-38)
   await expect(card(high)).toContainText('Giữ sân tạm đến')
   await expect(card(high)).toContainText('còn 2 chỗ')
 
+  // FR-37: the time filters use the session's start time. Up to the earlier start keeps only it.
+  await guest.getByLabel('Giờ bắt đầu đến', { exact: true }).selectOption(hhmm(early.start))
+  await expect(guest).toHaveURL(new RegExp(`start_to=${encodeURIComponent(hhmm(early.start))}`))
+  await expect(card(high)).toBeVisible()
+  await expect(card(low)).toHaveCount(0)
+  await guest.getByLabel('Giờ bắt đầu từ', { exact: true }).selectOption(hhmm(late.start))
+  await expect(card(high)).toHaveCount(0) // from the later start: the end was before it, so it is cleared
+  await expect(card(low)).toBeVisible()
+  await guest.getByLabel('Giờ bắt đầu từ', { exact: true }).selectOption('')
+  await expect(guest).not.toHaveURL(/start_/)
+
   await expect.poll(mine).toEqual([high, low]) // start time, earliest first (default)
   await guest.getByLabel('Sắp xếp', { exact: true }).selectOption('skill-asc')
   await expect(guest).toHaveURL(/sort=skill/)
