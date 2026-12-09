@@ -18,6 +18,4 @@ npx playwright install chromium firefox webkit
 npm run e2e
 ```
 
-Against the system test environment: `PLAYWRIGHT_BASE_URL=https://<preview-url> API_BASE_URL=https://<test-api> npm run e2e`.
-
-Until the first `*.spec.ts` exists, the CI job passes with a notice.
+There is no hosted system test environment: the team runs only production (see the root README, "Environments: production only"). Run the suite locally as above, or let CI run it on every pull request. Do not point the suite at production, because it writes and resets data.

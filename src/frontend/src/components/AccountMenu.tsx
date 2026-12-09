@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate, useNavigationType } from 'react-router'
 
 import type { Profile } from '../api/accounts'
 import { useAuth } from '../auth/context'
@@ -22,16 +22,23 @@ export function AccountMenu({ profile }: { profile: Profile }) {
   const { signOut } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  const navigationType = useNavigationType()
+  const here = location.pathname + location.search
   const [open, setOpen] = useState(false)
-  const [openedAt, setOpenedAt] = useState(location.key)
+  const [openedAt, setOpenedAt] = useState({ key: location.key, here })
   const [focusFirstItem, setFocusFirstItem] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const menuId = useId()
 
-  // Close the menu when the user navigates (derived from the location, no effect needed).
-  if (open && openedAt !== location.key) setOpen(false)
+  // Close the menu when the user navigates (derived from the location, no effect needed). A
+  // page that only replaces its own history state (M-04 and P-04 drop a one-time notice right
+  // after loading) is not a navigation: closing then would swallow a click on the menu.
+  if (open && openedAt.key !== location.key) {
+    if (navigationType === 'REPLACE' && openedAt.here === here) setOpenedAt({ key: location.key, here })
+    else setOpen(false)
+  }
 
   useEffect(() => {
     // Runs after the panel is visible: a keyboard user lands on the first item.
@@ -90,7 +97,7 @@ export function AccountMenu({ profile }: { profile: Profile }) {
         aria-expanded={open}
         aria-controls={menuId}
         onClick={(event) => {
-          setOpenedAt(location.key)
+          setOpenedAt({ key: location.key, here })
           // detail is 0 when Enter or Space "clicked" the button: move focus into the menu.
           setFocusFirstItem(event.detail === 0)
           setOpen((value) => !value)
@@ -120,22 +127,22 @@ export function AccountMenu({ profile }: { profile: Profile }) {
           {isPlayer && (
             <>
               <li>
-                <Link to={PATHS.profile} className="account-menu__item">
+                <Link to={PATHS.profile} className="account-menu__item" onClick={() => setOpen(false)}>
                   <UserIcon /> Hồ sơ
                 </Link>
               </li>
               <li>
-                <Link to={PATHS.myBookings} className="account-menu__item">
+                <Link to={PATHS.myBookings} className="account-menu__item" onClick={() => setOpen(false)}>
                   <CalendarIcon /> Lịch đặt của tôi
                 </Link>
               </li>
               <li>
-                <Link to={PATHS.myMatches} className="account-menu__item">
+                <Link to={PATHS.myMatches} className="account-menu__item" onClick={() => setOpen(false)}>
                   <CourtIcon /> Kèo của tôi
                 </Link>
               </li>
               <li>
-                <Link to={PATHS.notifications} className="account-menu__item">
+                <Link to={PATHS.notifications} className="account-menu__item" onClick={() => setOpen(false)}>
                   <BellIcon /> Thông báo
                 </Link>
               </li>

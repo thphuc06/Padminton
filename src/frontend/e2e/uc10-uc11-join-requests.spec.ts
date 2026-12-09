@@ -54,3 +54,49 @@ test('UC-10 and UC-11: send a group request, approve it and show contact only to
     await context.close()
   }
 })
+
+test('AC-38: a message above 200 characters is refused with a length error; 200 are accepted', async ({
+  page: host, browser, request,
+}) => {
+  test.setTimeout(90_000)
+  const hostEmail = await registerPlayer(request)
+  const playerEmail = await registerPlayer(request, 'Minh Khoa')
+  await logIn(host, hostEmail)
+  const postId = await createMatch(host, await freeInterval(request), { ...FRIDAY_DOUBLES, title: 'F08 Message' })
+
+  const context = await browser.newContext()
+  try {
+    const player = await context.newPage()
+    await logIn(player, playerEmail, '/matches/' + postId)
+    const sent: string[] = []
+    player.on('request', (r) => {
+      if (r.method() === 'POST' && r.url().endsWith(`/posts/${postId}/join-requests`)) sent.push(r.url())
+    })
+    const message = player.getByLabel('Lời nhắn cho chủ kèo')
+    const field = player.locator('.field').filter({ has: message })
+    await expect(field).toContainText('0/200 ký tự')
+
+    // A line break counts as one character, as on the server.
+    await message.fill('a\nb')
+    await expect(field).toContainText('3/200 ký tự')
+
+    // 201 characters: nothing is cut, the counter shows it and the request is not sent.
+    await message.fill('x'.repeat(201))
+    await expect(message).toHaveValue('x'.repeat(201))
+    await expect(field).toContainText('201/200 ký tự')
+    await player.getByRole('button', { name: 'Gửi yêu cầu' }).click()
+    await expect(field).toContainText('Lời nhắn tối đa 200 ký tự.')
+    await expect(message).toHaveAttribute('aria-invalid', 'true')
+    expect(sent).toEqual([])
+
+    // 200 characters, each a code point outside the BMP: counted as the server counts them.
+    await message.fill('🏸'.repeat(200))
+    await expect(field).toContainText('200/200 ký tự')
+    await expect(field).not.toContainText('Lời nhắn tối đa 200 ký tự.')
+    await player.getByRole('button', { name: 'Gửi yêu cầu' }).click()
+    await expect(player).toHaveURL(/\/my-matches\?tab=requests$/)
+    expect(sent).toHaveLength(1)
+  } finally {
+    await context.close()
+  }
+})

@@ -177,3 +177,12 @@ export function addImages(
 export function compact(codes: Record<string, string | null>): FieldCodes {
   return Object.fromEntries(Object.entries(codes).filter(([, code]) => code !== null)) as FieldCodes
 }
+
+// --- Join requests (F08): mirror src/backend/app/domain/join_request.py ----------------------
+
+export const JOIN_MESSAGE_MAX = 200 // FR-39, AC-38
+
+/** Length of a join-request message as the server counts it: a line break is one character. */
+export function joinMessageLength(value: string): number {
+  return charCount(normalizeLineBreaks(value))
+}
