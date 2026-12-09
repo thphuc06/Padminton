@@ -10,6 +10,7 @@ import { fieldMessage, generalMessage } from '../lib/messages'
 import { closedReason } from '../lib/posts'
 import { SKILL_LEVELS } from '../lib/skills'
 import { useAutoRefresh } from '../lib/useAutoRefresh'
+import { JOIN_MESSAGE_MAX, joinMessageLength } from '../lib/validation'
 import { loginUrl, matchUrl, myMatchUrl, PATHS } from '../routes'
 import { FormMessage, SelectField, TextAreaField, TextField } from './Field'
 import { RequestContact, RequestStatus } from './JoinRequestStatus'
@@ -112,6 +113,7 @@ function JoinForm({ post, reload }: { post: Post; reload: () => void }) {
   const count = Number(size)
   const solo = count === 1
   const validCount = Number.isInteger(count) && count >= 1 && count <= post.remaining
+  const messageLength = joinMessageLength(message)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -123,6 +125,11 @@ function JoinForm({ post, reload }: { post: Post; reload: () => void }) {
     }
     if (!solo && (Boolean(low) !== Boolean(high) || (low && Number(low) > Number(high)))) {
       setFields({ group_skill_min: 'Chọn đủ hai mức theo thứ tự, hoặc để trống cả hai.' })
+      return
+    }
+    if (messageLength > JOIN_MESSAGE_MAX) {
+      // AC-38: a longer message is refused with a message-length error, and nothing is sent.
+      setFields({ message: fieldMessage('message', 'join_message_too_long') })
       return
     }
     setFields({})
@@ -183,9 +190,19 @@ function JoinForm({ post, reload }: { post: Post; reload: () => void }) {
           {skillOptions}
         </SelectField>}
       </div>
-      <TextAreaField id="join-message" label="Lời nhắn cho chủ kèo (không bắt buộc)" rows={2} maxLength={200}
-        value={message} onChange={(event) => setMessage(event.target.value)} disabled={pending} error={fields.message}
-        hint="Tối đa 200 ký tự" />
+      <TextAreaField id="join-message" label="Lời nhắn cho chủ kèo (không bắt buộc)" rows={2}
+        value={message} disabled={pending} error={fields.message}
+        hint={`${messageLength}/${JOIN_MESSAGE_MAX} ký tự`}
+        onChange={(event) => {
+          setMessage(event.target.value)
+          if (fields.message) {
+            setFields((current) => {
+              const next = { ...current }
+              delete next.message
+              return next
+            })
+          }
+        }} />
       {error && <FormMessage kind="error">{error}</FormMessage>}
       <button type="submit" className="button button--primary button--block" disabled={pending}>
         {pending ? 'Đang gửi…' : 'Gửi yêu cầu'}
