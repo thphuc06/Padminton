@@ -184,7 +184,7 @@ function Filters({ filters, onChange }: { filters: BoardFilters; onChange: (chan
 
         <SelectField
           id="board-from"
-          label="Bắt đầu từ"
+          label="Giờ bắt đầu từ"
           value={filters.startFrom ?? ''}
           onChange={(event) => {
             const startFrom = event.target.value || null
@@ -202,7 +202,7 @@ function Filters({ filters, onChange }: { filters: BoardFilters; onChange: (chan
 
         <SelectField
           id="board-to"
-          label="Bắt đầu đến"
+          label="Giờ bắt đầu đến"
           value={filters.startTo ?? ''}
           onChange={(event) => onChange({ startTo: event.target.value || null })}
         >

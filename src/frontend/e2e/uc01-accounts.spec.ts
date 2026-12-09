@@ -162,6 +162,28 @@ test('log-in and the account menu work with the keyboard only', async ({ page })
   await expect(page.getByRole('heading', { name: 'Hồ sơ', level: 1 })).toBeVisible()
 })
 
+test('the account menu closes on its items, also for the page already open', async ({ page }) => {
+  const email = uniqueEmail()
+  await register(page, email)
+  await expect(page).toHaveURL(/\/login$/)
+  await logIn(page, email)
+  const button = page.getByRole('button', { name: /Lan Anh/ })
+  await expect(button).toBeVisible() // logged in
+  await page.goto('/my-bookings')
+  await expect(page.getByRole('heading', { name: 'Lịch đặt của tôi', level: 1 })).toBeVisible()
+  const menu = page.locator('.account-menu__panel')
+  // A link to the page already open replaces the location without changing it: still closes.
+  await button.click()
+  await menu.getByRole('link', { name: 'Lịch đặt của tôi' }).click()
+  await expect(menu).toBeHidden()
+  await expect(button).toHaveAttribute('aria-expanded', 'false')
+  // Another page: closes and navigates.
+  await button.click()
+  await menu.getByRole('link', { name: 'Hồ sơ' }).click()
+  await expect(page).toHaveURL(/\/profile$/)
+  await expect(menu).toBeHidden()
+})
+
 test('a return address that leads to another site is ignored', async ({ page }) => {
   const email = uniqueEmail()
   await register(page, email)
