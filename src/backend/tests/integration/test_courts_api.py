@@ -71,20 +71,25 @@ def add_booking(
     *,
     customer_name: str | None = None,
     customer_contact: str | None = None,
+    confirmed_at: datetime | None = None,
     canceled_at: datetime | None = None,
     canceled_by: UUID | None = None,
 ) -> None:
+    # confirmed_at is set like add_claim's created_at: the column's default now() reads the real
+    # clock, so a fixed canceled_at would fall before it once that date has passed (#225).
     db.execute(
         text(
             "insert into public.bookings (claim_id, source, headcount, total_price,"
-            " customer_name, customer_contact, canceled_at, canceled_by)"
-            " values (:claim, :source, 4, 150000, :name, :contact, :canceled_at, :canceled_by)"
+            " customer_name, customer_contact, confirmed_at, canceled_at, canceled_by)"
+            " values (:claim, :source, 4, 150000, :name, :contact, :confirmed_at,"
+            "         :canceled_at, :canceled_by)"
         ),
         {
             "claim": claim,
             "source": source,
             "name": customer_name,
             "contact": customer_contact,
+            "confirmed_at": confirmed_at or at(7),
             "canceled_at": canceled_at,
             "canceled_by": canceled_by,
         },
