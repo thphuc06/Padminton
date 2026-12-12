@@ -14,7 +14,8 @@ This report records the execution of the test cases in [test-cases.md](test-case
 | System (UI) | TC-20–TC-39 | 20 | 20 | 20 | 0 | 0 |
 | System (error, rejected and non-functional cases) | TC-40–TC-69 | 30 | 19 | 19 | 0 | 0 |
 | Acceptance | TC-70–TC-89 | 20 | 11 | 11 | 0 | 0 |
-| **Total** |  | **83** | **50** | **50** | **0** | **0** |
+| Acceptance, F10 (added in PA5) | TC-90–TC-91 | 2 | 2 | 2 | 0 | 0 |
+| **Total** |  | **85** | **52** | **52** | **0** | **0** |
 
 Test cases TC-01–TC-13 are automated and run in CI on every pull request (Section 2); their results are recorded in Table 3 once Phúc confirms them case by case.
 
@@ -121,6 +122,8 @@ The latest run on `main` (47972016096, 08/12/2026) failed in `backend-tests` bec
 | TC-87 | Minh | Base configuration. Admin 1 enters a booking on A-05 for Court 1, 18:00–19:00 on D + 1: the soft lock expires at 10:15:00 and other users see the slot as Held (soft lock); quote VND 150,000, "Thanh toán tại sân". With customer Tran Van Nam, contact 0902222333, source "Điện thoại" and 4 people, confirmation at 10:14:59 creates #B-1 (source telephone, entered by Admin 1, confirmed_at 10:14:59); the public schedule shows Booked without customer data and the administrator schedule shows the customer. auth.users stays at 8 after the booking and after Admin 1 cancels it (AC-25e); the schema has no payment table. Evidence: [screenshots](screenshots/tc-87/) | Pass | – | Local stack, APP_ENV=test, test clock 10:00, then 10:14:59 on D = 17/12/2026; build 2afa226; Chromium 159 (Playwright), 1280 px; 10/12/2026 |
 | TC-88 | Phúc | Not run yet |  |  |  |
 | TC-89 | Linh | Not run yet |  |  |  |
+| TC-90 | Minh | Scenario `tc-90` (post P of Player A, Player B's Pending request). Step 1: Player A approves R on M-04 at 11:00:00; one `request_approved` notification is recorded for Player B at 11:00:00. Step 2: B's bell reads "Thông báo: 1 chưa đọc"; Notifications lists "Đã duyệt yêu cầu tham gia · Post P - Friday doubles · Chưa đọc · 11:00". Step 3: Player C sees "Bạn chưa có thông báo nào."; C's direct request to open B's notification returns HTTP 404 `not_found` with none of its data; Player A's list is empty; Admin 1 gets HTTP 403 and a guest HTTP 401; B's notification stays unread. Step 4 (11:05:00): the details show Post P, 19/12/2026 19:00–21:00, Court 2, "Nhóm 1 người"; the notification becomes read at 11:05:00 and the bell reads "không có thông báo mới". Step 5 (11:10:00): opening it again in the UI and through the API (HTTP 200) keeps the read time 11:05:00. Evidence: [screenshots](screenshots/tc-90/) | Pass | – | Local stack, APP_ENV=test, test clock 11:00, 11:05 and 11:10 on D = 19/12/2026; build 99682d6 (main after PR #231); Chromium 159 (Playwright), 1280 px; 12/12/2026 |
+| TC-91 | Minh | Scenario `tc-91` (posts P on Court 2 and Q on Court 3, both holds until 13:00:00). Step 1 (12:15:00): Player A confirms Q's court on M-04 with the prefilled 4 people and VND 300,000; Q becomes Court Secured (one booking; the linked web booking records A's `booking_confirmed` notification, FR-50). Step 2 (12:29:59): G-01 shows no warning; the page and the API receive no warning. Step 3 (12:30:00): one "Sân giữ sắp hết hạn · Post P - Friday doubles · Hết hạn lúc 13:00" warning, none for Q. Step 4 (API): the same single warning for P at 12:30:01 and 12:59:59, none at 13:00:00 (also on the page); Player B has none; no notification is recorded for a warning. Evidence: [screenshots](screenshots/tc-91/) | Pass | – | Local stack, APP_ENV=test, test clock 12:15, 12:29:59, 12:30:00, 12:30:01, 12:59:59 and 13:00:00 on D = 19/12/2026; build 99682d6 (main after PR #231); Chromium 159 (Playwright), 1280 px; 12/12/2026 |
 
 ## 4. Defects
 
