@@ -145,7 +145,7 @@ Other IDs (all defined in T05-PA2): FR = functional requirement (§5.1); NFR = n
 
 ### 4.1 List of Test Cases
 
-Test case IDs are reserved in ranges by test level: TC-01-TC-13 unit and integration, TC-20-TC-39 UI, TC-40-TC-69 system and TC-70-TC-89 acceptance. Unused IDs in a range are left free, and TC-14-TC-19 are not used.
+Test case IDs are reserved in ranges by test level: TC-01-TC-13 unit and integration, TC-20-TC-39 UI, TC-40-TC-69 system and TC-70-TC-89 acceptance. Unused IDs in a range are left free, and TC-14-TC-19 are not used. TC-90 and TC-91 were added in PA5 for the Could-have feature F10, which was built (test plan Table 2.1b); the IDs were agreed in PR #231 (11/12/2026).
 
 **Table 4.1 - List of test cases**
 
@@ -234,6 +234,8 @@ Test case IDs are reserved in ranges by test level: TC-01-TC-13 unit and integra
 | TC-87 | Verify external booking succeeds when the administrator confirms within the soft-lock deadline | FR-28, FR-29 / UC-17 / AC-22, AC-25e | UC-based | High | Yes |
 | TC-88 | Verify post edit succeeds when the host increases the recruitment target | FR-35, FR-46 / UC-18 / AC-31, AC-34 | UC-based | High | Yes |
 | TC-89 | Verify first-time users complete a direct booking within 3 minutes with at most one error | NFR-04 / UC-05 | UC-based | Medium | No |
+| TC-90 | Verify a player sees an unread notification when their join request is approved, opening it marks it read once, and no other user can view it | FR-50, FR-52 / UC-16 / AC-49 | State | Medium | Yes |
+| TC-91 | Verify the hold-expiry warning appears from 30 minutes before the hold deadline and not for a hold already converted into a booking | FR-51 / UC-16 / AC-50 | BVA | Medium | Yes |
 
 ### 4.2 Test Case Specifications
 
@@ -517,6 +519,34 @@ Test case IDs are reserved in ranges by test level: TC-01-TC-13 unit and integra
 | **Expected result** | Step 1: the Confirm court modal opens for Court 2, 19:00-21:00 on date D.<br>Step 2: p is prefilled as 6; quote = VND 300,000.<br>Step 3: the hold is atomically replaced by exactly one linked booking at VND 300,000; no soft lock is issued.<br>Step 4: the hold status is Converted to Booking; the post shows Court Secured; the schedule shows Booked. |
 | **Post-conditions** | One linked Confirmed booking exists (p = 6, VND 300,000); Player A's valid-hold count decreases by 1. |
 
+#### 4.2.21 Test Case TC-90
+
+| Test case ID | TC-90 |
+| --- | --- |
+| **Title** | Verify a player sees an unread notification when their join request is approved, opening it marks it read once, and no other user can view it |
+| **Related requirement / use case** | FR-50, FR-52 / UC-16 / AC-49 |
+| **Technique** | State (notification Unread → Read; a second opening keeps the first read time) |
+| **Priority** | Medium (F10 is Could-have) |
+| **Pre-conditions** | Player A's post P on Court 2, 19:00-21:00 on date D ([Average, Good], h = 4, a = 2, hold deadline 13:00:00) has a Pending request R from Player B (group of 1). No notification exists. Server time is 11:00:00 on date D. Server time is set with the test clock (Section 2.5). |
+| **Test data** | Player A: `playera@padminton.vn` (host)<br>Player B: `playerb@padminton.vn` (requester)<br>Player C: `playerc@padminton.vn` (another player)<br>Admin 1: `admin1@padminton.vn`; a guest<br>Server times: 11:00:00, 11:05:00 and 11:10:00 on date D |
+| **Test steps** | 1. As Player A, open "Manage match" (M-04) and approve R at 11:00:00.<br>2. As Player B, check the notification bell and open Notifications.<br>3. As Player C, open Notifications, then send a request to open B's notification directly to the API. As Admin 1 and as a guest, read the notification list directly through the API.<br>4. Set the server time to 11:05:00. As Player B, open the notification.<br>5. Set the server time to 11:10:00. As Player B, reload Notifications and open the notification again, also directly through the API. |
+| **Expected result** | Step 1: R becomes Approved.<br>Step 2: the bell shows 1 unread notification; the list shows one "request approved" notification for post P, unread, created at 11:00:00.<br>Step 3: Player C has no notification; the request to open B's notification is rejected (HTTP 403 or 404) and returns none of its data; Admin 1 is rejected with HTTP 403 and the guest with HTTP 401. B's notification is still unread.<br>Step 4: the details show post P, Court 2, 19:00-21:00 on date D and a group of 1; the notification becomes read at 11:05:00 and the bell shows no new notification.<br>Step 5: the notification stays read with the read time 11:05:00. |
+| **Post-conditions** | Exactly one notification exists, for Player B, read at 11:05:00. R is Approved. |
+
+#### 4.2.22 Test Case TC-91
+
+| Test case ID | TC-91 |
+| --- | --- |
+| **Title** | Verify the hold-expiry warning appears from 30 minutes before the hold deadline and not for a hold already converted into a booking |
+| **Related requirement / use case** | FR-51 / UC-16 / AC-50; BR-08 |
+| **Technique** | BVA (warning window W = 30 minutes before a 13:00:00 deadline: 12:29:59 / 12:30:00 / 12:30:01; hold validity 12:59:59 / 13:00:00) |
+| **Priority** | Medium (F10 is Could-have) |
+| **Pre-conditions** | Player A has two posts on date D, both created at 10:00:00, so both holds expire at 13:00:00: P on Court 2, 19:00-21:00, and Q on Court 3, 19:00-21:00 ([Average, Good], h = 4, a = 2, q = 0). Server time is 12:15:00 on date D. Server time is set with the test clock (Section 2.5). |
+| **Test data** | Player A: `playera@padminton.vn` (host of P and Q)<br>Player B: `playerb@padminton.vn` (another player)<br>Server times: 12:15:00, 12:29:59, 12:30:00, 12:30:01, 12:59:59 and 13:00:00 on date D |
+| **Test steps** | 1. At 12:15:00, as Player A, open Q's "Manage match" (M-04), click "Confirm court" and confirm the prefilled headcount (p = h + q = 4) and the quoted VND 300,000.<br>2. At 12:29:59, as Player A, open the application (court list, G-01).<br>3. At 12:30:00, as Player A, open the application again.<br>4. Read Player A's hold warnings directly through the API at 12:30:01, 12:59:59 and 13:00:00, and Player B's at 12:30:00. |
+| **Expected result** | Step 1: Q's hold is converted into one booking and Q shows Court Secured.<br>Step 2: no hold-expiry warning is shown.<br>Step 3: one "Hold expiring soon" warning is shown, for post P with the deadline 13:00; no warning for Q.<br>Step 4: at 12:30:01 and 12:59:59 the same single warning for P; at 13:00:00 no warning, because the hold has expired; Player B has no warning. No warning needs a background task. |
+| **Post-conditions** | Q is Court Secured with one booking; P's hold expired at 13:00:00. No notification is recorded for a warning. |
+
 ## 5. Requirements-Test Traceability
 
 **Table 5 - Requirements-test traceability matrix**
@@ -572,9 +602,9 @@ Test case IDs are reserved in ranges by test level: TC-01-TC-13 unit and integra
 | FR-47 | TC-64, TC-86 | Yes |
 | FR-48 | TC-65, TC-66, TC-86 | Yes |
 | FR-49 | TC-63, TC-64, TC-86 | Yes |
-| FR-50 | - | No - Could-have (F10), tested only if built |
-| FR-51 | - | No - Could-have (F10), tested only if built |
-| FR-52 | - | No - Could-have (F10), tested only if built |
+| FR-50 | TC-90 | Yes - Could-have (F10), built in PA5 |
+| FR-51 | TC-91 | Yes - Could-have (F10), built in PA5 |
+| FR-52 | TC-90 | Yes - Could-have (F10), built in PA5 |
 | FR-53 | TC-52, TC-83 | Yes |
 | NFR-01 | TC-67 | Yes |
 | NFR-02 | TC-67 | Yes |
