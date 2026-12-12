@@ -1,0 +1,14 @@
+API: http://localhost:8000; Locust 2.48.0; duration 6m (1-minute ramp-up); started 2026-12-10T10:51:08+07:00
+Round trip to http://localhost:8000/health (TR9), 10 requests:
+0.005655
+0.005364
+0.003592
+0.005212
+0.019749
+0.006302
+0.005205
+0.002879
+0.003848
+0.002934
+Client and server: the same laptop (Intel Core i5-14400F, 10 cores / 16 threads, 31.8 GB RAM, Windows 11 Pro); Docker 29.10.1 with 8 CPUs and 11.7 GB for the containers; the API runs one uvicorn worker (the production image).
+Build under test: 2afa226 (main); local Supabase stack; APP_ENV=test with the real clock (test clock not set).
