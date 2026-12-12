@@ -33,6 +33,8 @@ Each folder holds the pre-conditions of one or more test cases (PA4 Section 4) a
 | `tc-61` | TC-61 | P with Player B Approved (q = 1), Players C and D Pending for 1 | 10:30 on D |
 | `tc-62` | TC-62 | P with Player B Pending | 11:00 on D, then 13:00, 18:59:59-19:00:01 |
 | `tc-80` | TC-80, TC-81 | P with Pending requests of Player B (2), C (1) and D (1) | 11:00 on D |
+| `tc-90` | TC-90 | P of Player A with Player B's Pending request; no notification | 11:00 on D |
+| `tc-91` | TC-91 | Posts P (Court 2) and Q (Court 3) of Player A, both holds until 13:00 | 12:15 on D |
 | `tc-82` | TC-82 | Two web bookings, one counter booking, one Canceled booking and one hold on D; the run adds Player D's soft lock | 10:00 on D |
 | `uc-09` | TC-33, TC-34, TC-35, TC-78 | Recruitment board posts (see the file) | 10:00 on D |
 

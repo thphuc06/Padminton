@@ -8,6 +8,7 @@ Scripted runs of PA4 test cases (docs/test/test-cases.md) that follow the test s
 | `f04.spec.ts` | TC-47, TC-48, TC-49, TC-75 (F04 Booking cancellation) |
 | `f05.spec.ts` | TC-50, TC-51, TC-52, TC-53, TC-76, TC-82, TC-83, TC-87 (F05 Court and price management, external bookings; TC-83 sets Player A's phone back afterwards) |
 | `f07.spec.ts` | TC-78 (F07 Recruitment board sorting by playing time) |
+| `f10.spec.ts` | TC-90, TC-91 (F10 In-app notifications) |
 | `f08.spec.ts` | TC-58, TC-59, TC-60, TC-61, TC-62, TC-79, TC-80, TC-81 (F08 Join requests and host review; TC-58 sets Player B's skill back afterwards) |
 | `support.ts` | reset, test clock, test-account tokens, direct API calls, database checks, screenshots |
 
