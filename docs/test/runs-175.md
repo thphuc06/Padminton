@@ -48,17 +48,17 @@ The full suite passes: 729 tests, line coverage 98.8%.
 | TC-72 | F01 | Medium | **Pass** 14/12 | `f01.spec.ts` | base |
 | TC-84 | F01 | Medium | **Pass** 14/12 | `f01.spec.ts` | base; Player A's phone set back afterwards |
 | TC-73 | F02 | High | **Pass** 14/12 | `f02.spec.ts` | `tc-73`; soft lock issued at 10:25, clock 10:30 |
-| TC-54 | F06 | High | To do | `f06.spec.ts` | 12:59:59 / 13:00:00 |
-| TC-55 | F06 | High | To do | `f06.spec.ts` | |
-| TC-56 | F06 | High | To do | `f06.spec.ts` | |
-| TC-57 | F06 | Medium | To do | `f06.spec.ts` | |
-| TC-77 | F06 | High | To do | `f06.spec.ts` | 10:00 |
-| TC-88 | F06 | High | To do | `f06.spec.ts` | |
-| TC-63 | F09 | High | To do | `f09.spec.ts` | 10:30 |
-| TC-64 | F09 | High | To do | `f09.spec.ts` | |
-| TC-65 | F09 | Medium | To do | `f09.spec.ts` | |
-| TC-66 | F09 | High | To do | `f09.spec.ts` | |
-| TC-86 | F09 | High | To do | `f09.spec.ts` | 11:00 |
+| TC-54 | F06 | High | **Pass** 14/12 | `f06.spec.ts` | `tc-54`; 12:59:59 / 13:00:00 |
+| TC-55 | F06 | High | **Pass** 14/12 | `f06.spec.ts` | `tc-55`; 10:30 |
+| TC-56 | F06 | High | **Pass** 14/12 | `f06.spec.ts` | `f09-hold`; 10:30, then 13:00 |
+| TC-57 | F06 | Medium | **Pass** 14/12 | `f06.spec.ts` | `tc-54`; 10:30 |
+| TC-77 | F06 | High | **Pass** 14/12 | `f06.spec.ts` | base; 10:00 |
+| TC-88 | F06 | High | **Pass** 14/12 | `f06.spec.ts` | `tc-88`; 10:30 |
+| TC-63 | F09 | High | **Pass** 14/12 | `f09.spec.ts` | `f09-hold`; 10:30 |
+| TC-64 | F09 | High | **Pass** 14/12 | `f09.spec.ts` | `f09-hold`; 12:59 → 13:00, then 10:30 |
+| TC-65 | F09 | Medium | **Pass** 14/12 | `f09.spec.ts` | `f09-hold`; 10:30 |
+| TC-66 | F09 | High | **Pass** 14/12 | `f09.spec.ts` | `f09-hold`; 10:30 |
+| TC-86 | F09 | High | **Pass** 14/12 | `f09.spec.ts` | `f09-hold`; 11:00 |
 | TC-68 | NFR-09 | Medium | To do | production | real clock |
 | TC-69 | NFR-10 | High | To do | local + production (SQL by Phúc) | |
 
@@ -70,3 +70,19 @@ The full suite passes: 729 tests, line coverage 98.8%.
 TC-70–TC-72 and TC-84 have no Section 4.2 specification, so their steps follow AC-01, AC-03, AC-04a, AC-05 and AC-51. Loan, please confirm them, as for #176.
 
 **Observation on the TC-73 specification (4.2.15), not a defect.** The test data asks for a recruitment hold on 14:00–15:00 that is still valid at 10:30 on the same day. BR-07 ends such a hold at start − C = 08:00, so the API cannot create it. The scenario inserts it directly, with a deadline of 13:00 (the schema only requires the deadline to be no later than the start). Proposed fix in PA5: move the hold to a slot from 17:00, or the clock to before 08:00.
+
+**F06 and F09 runs (14/12).** `f06.spec.ts` and `f09.spec.ts` were run twice in a row with the same result (11 passed each time; the step logs match apart from generated ids). The following checks fail as expected (temporary copies, deleted afterwards):
+- TC-54 expecting the approval at 13:00:00 to be granted;
+- TC-57 expecting an Average player to join after the range was narrowed;
+- TC-77 expecting the run 3 deadline at 13:00 on D + 3 instead of 10:00 on D + 2;
+- TC-88 expecting the post to stay Full;
+- TC-63 expecting Player B's conversion to succeed;
+- TC-64 expecting the booking at the old price VND 300,000;
+- TC-65 expecting the conversion to fail on the suspended court;
+- TC-66 expecting a second booking.
+
+TC-55–TC-57, TC-64–TC-66 and TC-88 have no Section 4.2 specification, so their steps follow AC-30, AC-32, AC-33, AC-47, AC-48, AC-45e, AC-46, AC-31 and AC-34 (DT-3 rules R2, R4, R5 and R8). Loan, please confirm them, as for #176.
+
+**Observations, not defects.**
+- TC-54 step 3: after the hold expired, the approval is not granted, but the API answers HTTP 200 with the request now Invalid instead of an error code (the expiry is applied on that read, AC-43). The specification names no HTTP code; M-04 shows no "Duyệt" button at 13:00, so a host cannot try it from the page.
+- TC-64 run 1: the modal closes as soon as the page reloads the expired post, so the reason is not kept inside the modal; M-04 shows it instead ("Kèo không còn sân: hạn giữ sân đã qua mà chưa xác nhận đặt sân.").

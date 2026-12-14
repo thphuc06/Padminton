@@ -9,8 +9,10 @@ Scripted runs of PA4 test cases (docs/test/test-cases.md) that follow the test s
 | `f03.spec.ts` | TC-40, TC-41, TC-42, TC-43, TC-44, TC-45, TC-46, TC-74, TC-85 (F03 Direct booking) |
 | `f04.spec.ts` | TC-47, TC-48, TC-49, TC-75 (F04 Booking cancellation) |
 | `f05.spec.ts` | TC-50, TC-51, TC-52, TC-53, TC-76, TC-82, TC-83, TC-87 (F05 Court and price management, external bookings; TC-83 sets Player A's phone back afterwards) |
+| `f06.spec.ts` | TC-54, TC-55, TC-56, TC-57, TC-77, TC-88 (F06 Recruitment posts; #175) |
 | `f07.spec.ts` | TC-78 (F07 Recruitment board sorting by playing time) |
 | `f08.spec.ts` | TC-58, TC-59, TC-60, TC-61, TC-62, TC-79, TC-80, TC-81 (F08 Join requests and host review; TC-58 sets Player B's skill back afterwards) |
+| `f09.spec.ts` | TC-63, TC-64, TC-65, TC-66, TC-86 (F09 Hold conversion; TC-64 changes the peak price and TC-65 suspends Court 2, both undone by the next reset; #175) |
 | `support.ts` | reset, test clock, test-account tokens, direct API calls, database checks, screenshots |
 
 ## Run
