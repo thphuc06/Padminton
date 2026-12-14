@@ -1,6 +1,6 @@
 # Test Report – Padminton
 
-Team T05 · PA5 test runs · Status: **in progress** · Last updated: 10/12/2026
+Team T05 · PA5 test runs · Status: **in progress** · Last updated: 14/12/2026
 
 This report records the execution of the test cases in [test-cases.md](test-cases.md) against the test plan in [test-plan.md](test-plan.md). It is updated after each test session and is the source for T05-PA5 Sections 3.1–3.5.
 
@@ -10,13 +10,13 @@ This report records the execution of the test cases in [test-cases.md](test-case
 
 | Level | Test cases | Planned | Executed | Passed | Failed | Blocked |
 | --- | --- | --- | --- | --- | --- | --- |
-| Unit and integration | TC-01–TC-13 | 13 | 0 | 0 | 0 | 0 |
+| Unit and integration | TC-01–TC-13 | 13 | 13 | 13 | 0 | 0 |
 | System (UI) | TC-20–TC-39 | 20 | 20 | 20 | 0 | 0 |
 | System (error, rejected and non-functional cases) | TC-40–TC-69 | 30 | 19 | 19 | 0 | 0 |
 | Acceptance | TC-70–TC-89 | 20 | 11 | 11 | 0 | 0 |
-| **Total** |  | **83** | **50** | **50** | **0** | **0** |
+| **Total** |  | **83** | **63** | **63** | **0** | **0** |
 
-Test cases TC-01–TC-13 are automated and run in CI on every pull request (Section 2); their results are recorded in Table 3 once Phúc confirms them case by case.
+Test cases TC-01–TC-13 are automated and run in CI on every pull request (Section 2); Phúc confirmed them case by case on 14/12/2026; [runs-175.md](runs-175.md) maps every case to its tests.
 
 **Exit criteria (test plan, Table 2.6).** Not yet assessed: the system and acceptance runs are in progress until 19/12/2026. Open Critical or High defects: 0 (#225 was fixed in PR #229 on 09/12/2026).
 
@@ -38,19 +38,19 @@ The latest run on `main` (47972016096, 08/12/2026) failed in `backend-tests` bec
 
 | Test case | Run by | Actual result | Status | Defect ID | Environment |
 | --- | --- | --- | --- | --- | --- |
-| TC-01 | Phúc (CI) | Not run yet |  |  |  |
-| TC-02 | Phúc (CI) | Not run yet |  |  |  |
-| TC-03 | Phúc (CI) | Not run yet |  |  |  |
-| TC-04 | Phúc (CI) | Not run yet |  |  |  |
-| TC-05 | Phúc (CI) | Not run yet |  |  |  |
-| TC-06 | Phúc (CI) | Not run yet |  |  |  |
-| TC-07 | Phúc (CI) | Not run yet |  |  |  |
-| TC-08 | Phúc (CI) | Not run yet |  |  |  |
-| TC-09 | Phúc (CI) | Not run yet |  |  |  |
-| TC-10 | Phúc (CI) | Not run yet |  |  |  |
-| TC-11 | Phúc (CI) | Not run yet |  |  |  |
-| TC-12 | Phúc (CI) | Not run yet |  |  |  |
-| TC-13 | Phúc (CI) | Not run yet |  |  |  |
+| TC-01 | Phúc (CI) | 9 runs at the boundaries 12:00:00/12:00:01/12:00:02, 12:59:59/13:00:00/13:00:01 and 10:14:59/10:15:00/10:15:01 give the expected schedule, responses and rows; 0 NFR-07 violations | Pass | – | Local stack (`REQUIRE_DB=1`) and CI, 14/12/2026 |
+| TC-02 | Phúc (CI) | Expiry stays 10:15:00 after a reread at 10:05 and a request with a client time of 12:00 (`Date`, `X-Client-Time`); the slot is free at 10:15:00 | Pass | – | Local stack (`REQUIRE_DB=1`) and CI, 14/12/2026 |
+| TC-03 | Phúc (CI) | A repeat at 12:00:01 returns the stored result; `canceled_at` and `canceled_by` unchanged (web, telephone, counter, other) | Pass | – | Local stack (`REQUIRE_DB=1`) and CI, 14/12/2026 |
+| TC-04 | Phúc (CI) | Deadline = min(creation + 48 h, start − 6 h) on D, D + 2 and D + 3 | Pass | – | Local stack (`REQUIRE_DB=1`) and CI, 14/12/2026 |
+| TC-05 | Phúc (CI) | 12:30:00 accepted and 12:30:01 rejected for a 19:00 session | Pass | – | Local stack (`REQUIRE_DB=1`) and CI, 14/12/2026 |
+| TC-06 | Phúc (CI) | 16:00–18:00 and 20:00–22:00 quoted VND 270,000, 16:00–22:00 VND 840,000; headcount 1 and 9 booked at the same total | Pass | – | Local stack (`REQUIRE_DB=1`) and CI, 14/12/2026 |
+| TC-07 | Phúc (CI) | 10 of 10 repetitions: 1 success, 49 × HTTP 409, no 5xx; exactly one active claim of the winner's kind; overlap self-join 0 rows | Pass | – | Local stack (`REQUIRE_DB=1`) and CI, 14/12/2026 |
+| TC-08 | Phúc (CI) | 12 concurrent cancellations record exactly one cancellation | Pass | – | Local stack (`REQUIRE_DB=1`) and CI, 14/12/2026 |
+| TC-09 | Phúc (CI) | 75 of 75 cells match the matrix (100%); 401/403 change no data and return no contact data; every protected endpoint returns 401 to a guest | Pass | – | Local stack (`REQUIRE_DB=1`) and CI, 14/12/2026 |
+| TC-10 | Phúc (CI) | Missing, expired and forged tokens get 401; a role in the token or in a profile update is ignored | Pass | – | Local stack (`REQUIRE_DB=1`) and CI, 14/12/2026 |
+| TC-11 | Phúc (CI) | 5,242,879 and 5,242,880 bytes accepted; 5,242,881 bytes rejected with HTTP 413 | Pass | – | Local stack (`REQUIRE_DB=1`) and CI, 14/12/2026 |
+| TC-12 | Phúc (CI) | GIF, WebP, PDF and a fourth image rejected; no rejected file in storage | Pass | – | Local stack (`REQUIRE_DB=1`) and CI, 14/12/2026 |
+| TC-13 | Phúc (CI) | Branch protection: 1 approval and 4 required checks; CI failed on a failing test (#225); the gate fails below its minimum; no test clock with the production configuration | Pass | – | Local stack (`REQUIRE_DB=1`) and CI, 14/12/2026 |
 | TC-20 | Linh | 7-character password rejected with a password error; no account created | Pass | – | Production, Chrome desktop, 08/12/2026 |
 | TC-21 | Linh | 8-character password accepted; display names of 1 and 50 characters accepted | Pass | – | Production, Chrome desktop, 08/12/2026 |
 | TC-22 | Linh | Password with letters only rejected | Pass | – | Production, Chrome desktop, 08/12/2026 |

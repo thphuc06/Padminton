@@ -1,0 +1,63 @@
+# Test runs of #175 – status and plan
+
+Owner: Phúc · Reviewer: Linh · Issue: #175 · Last updated: 14/12/2026
+
+#175 covers:
+- the unit and integration cases TC-01–TC-13 (automated, run in CI on every pull request);
+- the system and acceptance runs of F01, F02, F06 and F09 (cross-testing rule: Phúc does not run F07, Phúc's own feature);
+- the cold-start and password tests TC-68 (NFR-09) and TC-69 (NFR-10).
+
+Results go into [test-report.md](test-report.md) (Table 3), with evidence in [screenshots/](screenshots/). The runs follow the procedure of [runs-176.md](runs-176.md#how-the-runs-are-done): local stack with `APP_ENV=test` and the test clock, scenario data, Playwright scripts in `src/frontend/e2e-system/`.
+
+## Unit and integration cases (TC-01–TC-13)
+
+Run with `REQUIRE_DB=1` against the local Supabase stack (`cd src/backend && uv run --env-file ../../.env pytest`), and by the `backend-tests` job in CI.
+
+[test_pa4_cases.py](../../src/backend/tests/integration/test_pa4_cases.py) implements TC-01, TC-02, TC-06, TC-07 and TC-09 exactly as specified in Section 4.2. Before it, those cases were covered only in part: for example, TC-07 sent 50 direct-booking requests once, instead of the specified mix repeated 10 times.
+
+| TC | Tests | What they check |
+|---|---|---|
+| TC-01 | `test_pa4_cases::test_tc01_time_based_rules_switch_at_their_exact_boundaries` (9 runs) | Runs 1–6 of 4.2.1 and the repeats at boundary + 1 s: cancellation at 12:00:00 / 12:00:01 / 12:00:02, hold at 12:59:59 / 13:00:00 / 13:00:01, soft lock at 10:14:59 / 10:15:00 / 10:15:01. Each run checks the schedule, the API responses and `court_claims` / `bookings`. |
+| TC-02 | `test_pa4_cases::test_tc02_soft_lock_expiry_ignores_rereads_and_client_time`, `test_booking_api::test_ac13_expiry_at_boundary_and_no_extension` | The schedule is read again at 10:05, and the same operation is sent with a `Date` header and `X-Client-Time` of 12:00. The expiry stays 10:15:00 in the response and in the database, and the slot is free at 10:15:00. |
+| TC-03 | `test_booking_cancellation::test_ac15_cancel_at_deadline_then_replay_after_it` (web, telephone, counter, other) | Canceled at 12:00:00, repeated at 12:00:01: same response, and `canceled_at` / `canceled_by` unchanged. |
+| TC-04 | `unit/test_recruitment_rules::test_ac26_*` (3 tests) | Deadline = min(creation + 48 h, start − 6 h) on D, D + 2, D + 3. |
+| TC-05 | `unit/test_recruitment_rules::test_ac27_the_hold_window_must_be_at_least_hmin`, `test_posts_api::test_ac27_the_hold_window_boundary` | 12:30:00 accepted, 12:30:01 rejected for a 19:00 session. |
+| TC-06 | `test_pa4_cases::test_tc06_quote_crosses_both_peak_boundaries_and_ignores_headcount` (6 cases), `unit/test_schedule_rules::test_peak_price_applies_from_17_00_to_21_00` | 16:00–18:00 = 270,000; 20:00–22:00 = 270,000; 16:00–22:00 = 840,000. Booked with headcount 1 and 9 at the same total. |
+| TC-07 | `test_pa4_cases::test_tc07_exactly_one_of_fifty_mixed_claim_requests_wins` (10 repetitions), `test_booking_api::test_nfr08_exactly_one_of_fifty_parallel_requests_commits` | 40 direct-booking starts, 6 posts with holds and 4 external-booking starts (Admin 1 and Admin 2), released together by a barrier. Each repetition gives one 2xx, 49 × HTTP 409 and no 5xx. Exactly one active claim remains, owned by the winner and of the winner's kind; the overlap self-join returns 0 rows; a post exists only if a post won. |
+| TC-08 | `test_booking_cancellation::test_nfr08_parallel_admin_cancellations_record_one_result` | 12 concurrent cancellations by 2 administrators get the same result, and exactly one cancellation is recorded. |
+| TC-09 | `test_pa4_cases::test_tc09_access_control_matrix` (75 cells), `test_tc09_row_14_court_status_follows_the_price_row`, `test_tc09_every_protected_endpoint_is_in_the_matrix_and_rejects_guests`, `test_hold_conversion_api::test_tc09_only_the_host_converts` | 75/75 cells match the matrix in 4.2.3 (100%). A 401 or 403 changes none of the watched tables and returns no contact or customer data. Operation 15 returns no e-mail, phone number or customer name to any caller. Every OpenAPI endpoint is classified, and every protected one returns 401 to a guest. |
+| TC-10 | `test_error_format::test_missing_and_forged_tokens_get_401_in_the_shared_format`, `test_error_format::test_role_comes_from_the_profile_and_admin_routes_reject_players`, `unit/test_token_adapter::test_invalid_tokens_are_rejected`, `test_role_inside_the_token_is_ignored`, `test_accounts_api::test_role_cannot_be_changed_through_the_profile` | Missing, expired and forged tokens get 401. A role in the token or in a profile update is ignored (ADR-002). |
+| TC-11 | `test_posts_api::test_nfr03_images_up_to_5_mb_are_accepted`, `unit/test_recruitment_rules::test_an_image_one_byte_over_5_mb_is_too_large` | 5,242,879 and 5,242,880 bytes accepted; 5,242,881 bytes rejected with HTTP 413. |
+| TC-12 | `test_posts_api::test_nfr03_invalid_images_are_rejected_before_storage`, `test_nfr03_a_fourth_image_is_rejected_before_storage`, `test_images_go_to_supabase_storage_and_rejected_files_never_do` | GIF, WebP and PDF files and a fourth image are rejected, and nothing reaches storage. |
+| TC-13 | `scripts/coverage_gate.py`; CI steps "Test-clock guard (TR2)" and "Run pytest with coverage"; `test_health_and_test_clock::test_test_clock_is_not_registered_outside_test`; branch protection of `main` | `main` needs 1 approval and the 4 checks `lint`, `backend-tests`, `frontend-build` and `e2e`; the branch must be up to date; the rules apply to administrators; force pushes are blocked (read with `gh api`, 14/12). CI fails when a test fails: run 47972016096 on 08/12, defect #225. The gate fails below the minimum: `--min 100` on 98.8% exits 1. The production configuration has no `/test/clock` (404, and not in OpenAPI). |
+
+**Checks that the tests catch defects (14/12, on a temporary copy, deleted afterwards).** These changes fail the tests as expected:
+- TC-01 Run 3 moved to 13:00 while still expecting the hold;
+- TC-06 expecting 150,000 for the 21:00 slot;
+- TC-09 Player B allowed to cancel W1, or to read R2;
+- an endpoint removed from the TC-09 inventory.
+
+The full suite passes: 729 tests, line coverage 98.8%.
+
+## System and acceptance cases
+
+| TC | Feature | Priority | Status | Run | Scenario / clock |
+|---|---|---|---|---|---|
+| TC-70 | F01 | High | To do | `f01.spec.ts` | base |
+| TC-71 | F01 | High | To do | `f01.spec.ts` | base |
+| TC-72 | F01 | Medium | To do | `f01.spec.ts` | base |
+| TC-84 | F01 | Medium | To do | `f01.spec.ts` | base |
+| TC-73 | F02 | High | To do | `f02.spec.ts` | `tc-73`, 10:30 |
+| TC-54 | F06 | High | To do | `f06.spec.ts` | 12:59:59 / 13:00:00 |
+| TC-55 | F06 | High | To do | `f06.spec.ts` | |
+| TC-56 | F06 | High | To do | `f06.spec.ts` | |
+| TC-57 | F06 | Medium | To do | `f06.spec.ts` | |
+| TC-77 | F06 | High | To do | `f06.spec.ts` | 10:00 |
+| TC-88 | F06 | High | To do | `f06.spec.ts` | |
+| TC-63 | F09 | High | To do | `f09.spec.ts` | 10:30 |
+| TC-64 | F09 | High | To do | `f09.spec.ts` | |
+| TC-65 | F09 | Medium | To do | `f09.spec.ts` | |
+| TC-66 | F09 | High | To do | `f09.spec.ts` | |
+| TC-86 | F09 | High | To do | `f09.spec.ts` | 11:00 |
+| TC-68 | NFR-09 | Medium | To do | production | real clock |
+| TC-69 | NFR-10 | High | To do | local + production (SQL by Phúc) | |

@@ -20,6 +20,7 @@ def test_health_returns_200_in_every_environment(make_app, app_env: str) -> None
 
 @pytest.mark.parametrize("app_env", ["local", "production"])
 def test_test_clock_is_not_registered_outside_test(make_app, app_env: str) -> None:
+    """PA4 TC-13 and TR2: with the production configuration the test clock does not exist."""
     client = TestClient(make_app(app_env))
     assert client.get("/test/clock").status_code == 404
     body = {"now": "2026-12-08T10:00:00+07:00"}

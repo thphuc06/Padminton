@@ -84,8 +84,13 @@ def test_ac15_cancel_at_deadline_then_replay_after_it(api, db, frozen_clock, sou
     frozen_clock.set(at(12, 0, 1))
     repeated_by = actor if source == "web" else create_admin(db, "Second admin")
     repeat = cancel(api, booking, repeated_by)
+    # PA4 TC-03: the repeat after the deadline returns the stored result, no new cancellation.
     assert repeat.status_code == 200
     assert repeat.json() == result
+    assert db.execute(
+        text("select canceled_at, canceled_by from public.bookings where claim_id = :id"),
+        {"id": booking},
+    ).one() == (at(12), actor)
     if source != "web":
         listing = api.get("/bookings/external", headers=bearer(actor))
         assert listing.status_code == 200
@@ -194,6 +199,7 @@ def test_replay_checks_owner_and_suspended_court_does_not_reopen(api, db):
 
 
 def test_nfr08_parallel_admin_cancellations_record_one_result(db_engine, make_app):
+    """PA4 TC-08: 12 concurrent cancellations of one booking record exactly one cancellation."""
     app = make_app()
     app.state.engine = db_engine
     with db_engine.begin() as db:
