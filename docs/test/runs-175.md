@@ -59,8 +59,8 @@ The full suite passes: 729 tests, line coverage 98.8%.
 | TC-65 | F09 | Medium | **Pass** 14/12 | `f09.spec.ts` | `f09-hold`; 10:30 |
 | TC-66 | F09 | High | **Pass** 14/12 | `f09.spec.ts` | `f09-hold`; 10:30 |
 | TC-86 | F09 | High | **Pass** 14/12 | `f09.spec.ts` | `f09-hold`; 11:00 |
-| TC-68 | NFR-09 | Medium | **Measured** 14/12; counts pending | production, built-in browser | real clock; idle 12:18–12:39 |
-| TC-69 | NFR-10 | High | **Pass locally** 14/12; production SQL pending | `nfr.spec.ts` + [production-checks.sql](production-checks.sql) | base |
+| TC-68 | NFR-09 | Medium | **Measured** 14/12; after-counts pending | production, built-in browser | real clock; idle 12:42:33–13:03:10 |
+| TC-69 | NFR-10 | High | **Pass** 14/12 (local and production) | `nfr.spec.ts` + [production-checks.sql](production-checks.sql) | base |
 
 **F01 and F02 runs (14/12).** Each spec was run twice with the same result. The following checks fail as expected (temporary copies, deleted afterwards):
 - TC-71 expecting a new session after a wrong password;
@@ -88,6 +88,7 @@ TC-55–TC-57, TC-64–TC-66 and TC-88 have no Section 4.2 specification, so the
 - TC-64 run 1: the modal closes as soon as the page reloads the expired post, so the reason is not kept inside the modal; M-04 shows it instead ("Kèo không còn sân: hạn giữ sân đã qua mà chưa xác nhận đặt sân.").
 
 **TC-68 and TC-69 (14/12).** Neither has a Section 4.2 specification; the steps follow the verification methods of NFR-09 and NFR-10 (SRS Table 3.3).
-- TC-68: nothing was sent to production from 12:18 to 12:39 (Render sleeps after 15 minutes). G-01 was then opened in the built-in browser of the Claude desktop app: the loading state and the waking banner were shown, no error page, and the first court-list request was served after about 18 s (limit 90 s). The build is the one `/health` reports.
+- TC-68: a first measurement after 21 minutes without requests (12:18–12:39) had no record counts from before, so it was repeated: Phúc took the counts at 13:03:00 while the API was idle (12:42:33–13:03:10), then G-01 was opened in the built-in browser of the Claude desktop app: the loading state and the waking banner were shown, no error page, and the first court-list request was served after about 18 s (limit 90 s). The build is the one `/health` reports.
 - TC-69: `nfr.spec.ts` ran twice with the same result. The scan is checked by controls: the e-mail of the run is found in the responses and the dump, and the requests in the logs, while the marked passwords are not. Requiring a cost of at least 11 makes the run fail, as expected (temporary copy, deleted afterwards).
-- Still to do by Phúc on production, in the Supabase SQL editor: run [production-checks.sql](production-checks.sql) (read-only; counts, hash prefixes and costs only). TC-69 passes on production if every account is a bcrypt hash with a cost of at least 10. TC-68 needs the record counts taken while the API was idle and after it woke up; they must be equal.
+- Production part of TC-69, run by Phúc with [production-checks.sql](production-checks.sql) (read-only; counts, hash prefixes and costs only): 13 of 13 accounts are bcrypt `$2a$10$`, cost 10.
+- Still to do by Phúc: the TC-68 record counts after the wake-up (third query of the file); they must equal the counts taken at 13:03:00.
