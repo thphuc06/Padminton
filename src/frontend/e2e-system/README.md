@@ -1,9 +1,11 @@
-# System and acceptance runs on the local stack (#176)
+# System and acceptance runs on the local stack (#175, #176)
 
 Scripted runs of PA4 test cases (docs/test/test-cases.md) that follow the test steps in the browser and through the API, with the test clock and the scenario data of `supabase/scenarios/`. They **reset the local database** and set the server clock, so they are kept out of the CI suite (`e2e/`, `playwright.config.ts`) and run one at a time with `playwright.system.config.ts`.
 
 | File | Test cases |
 |---|---|
+| `f01.spec.ts` | TC-70, TC-71, TC-72, TC-84 (F01 Accounts; TC-84 sets Player A's phone back afterwards; #175) |
+| `f02.spec.ts` | TC-73 (F02 Court schedule; #175) |
 | `f03.spec.ts` | TC-40, TC-41, TC-42, TC-43, TC-44, TC-45, TC-46, TC-74, TC-85 (F03 Direct booking) |
 | `f04.spec.ts` | TC-47, TC-48, TC-49, TC-75 (F04 Booking cancellation) |
 | `f05.spec.ts` | TC-50, TC-51, TC-52, TC-53, TC-76, TC-82, TC-83, TC-87 (F05 Court and price management, external bookings; TC-83 sets Player A's phone back afterwards) |

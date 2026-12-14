@@ -1,6 +1,6 @@
 # Test runs of #175 – status and plan
 
-Owner: Phúc · Reviewer: Linh · Issue: #175 · Last updated: 14/12/2026
+Owner: Phúc · Reviewer: Linh · Issue: #175 · Last updated: 14/12/2026 · Build under test: `99682d6` (main)
 
 #175 covers:
 - the unit and integration cases TC-01–TC-13 (automated, run in CI on every pull request);
@@ -43,11 +43,11 @@ The full suite passes: 729 tests, line coverage 98.8%.
 
 | TC | Feature | Priority | Status | Run | Scenario / clock |
 |---|---|---|---|---|---|
-| TC-70 | F01 | High | To do | `f01.spec.ts` | base |
-| TC-71 | F01 | High | To do | `f01.spec.ts` | base |
-| TC-72 | F01 | Medium | To do | `f01.spec.ts` | base |
-| TC-84 | F01 | Medium | To do | `f01.spec.ts` | base |
-| TC-73 | F02 | High | To do | `f02.spec.ts` | `tc-73`, 10:30 |
+| TC-70 | F01 | High | **Pass** 14/12 | `f01.spec.ts` | base |
+| TC-71 | F01 | High | **Pass** 14/12 | `f01.spec.ts` | base |
+| TC-72 | F01 | Medium | **Pass** 14/12 | `f01.spec.ts` | base |
+| TC-84 | F01 | Medium | **Pass** 14/12 | `f01.spec.ts` | base; Player A's phone set back afterwards |
+| TC-73 | F02 | High | **Pass** 14/12 | `f02.spec.ts` | `tc-73`; soft lock issued at 10:25, clock 10:30 |
 | TC-54 | F06 | High | To do | `f06.spec.ts` | 12:59:59 / 13:00:00 |
 | TC-55 | F06 | High | To do | `f06.spec.ts` | |
 | TC-56 | F06 | High | To do | `f06.spec.ts` | |
@@ -61,3 +61,12 @@ The full suite passes: 729 tests, line coverage 98.8%.
 | TC-86 | F09 | High | To do | `f09.spec.ts` | 11:00 |
 | TC-68 | NFR-09 | Medium | To do | production | real clock |
 | TC-69 | NFR-10 | High | To do | local + production (SQL by Phúc) | |
+
+**F01 and F02 runs (14/12).** Each spec was run twice with the same result. The following checks fail as expected (temporary copies, deleted afterwards):
+- TC-71 expecting a new session after a wrong password;
+- TC-73 expecting “Giữ cho kèo” on the soft-locked slot, or treating “Court 1” as private data;
+- TC-84 expecting another saved phone number.
+
+TC-70–TC-72 and TC-84 have no Section 4.2 specification, so their steps follow AC-01, AC-03, AC-04a, AC-05 and AC-51. Loan, please confirm them, as for #176.
+
+**Observation on the TC-73 specification (4.2.15), not a defect.** The test data asks for a recruitment hold on 14:00–15:00 that is still valid at 10:30 on the same day. BR-07 ends such a hold at start − C = 08:00, so the API cannot create it. The scenario inserts it directly, with a deadline of 13:00 (the schema only requires the deadline to be no later than the start). Proposed fix in PA5: move the hold to a slot from 17:00, or the clock to before 08:00.
