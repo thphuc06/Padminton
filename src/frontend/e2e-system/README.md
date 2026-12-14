@@ -13,6 +13,7 @@ Scripted runs of PA4 test cases (docs/test/test-cases.md) that follow the test s
 | `f07.spec.ts` | TC-78 (F07 Recruitment board sorting by playing time) |
 | `f08.spec.ts` | TC-58, TC-59, TC-60, TC-61, TC-62, TC-79, TC-80, TC-81 (F08 Join requests and host review; TC-58 sets Player B's skill back afterwards) |
 | `f09.spec.ts` | TC-63, TC-64, TC-65, TC-66, TC-86 (F09 Hold conversion; TC-64 changes the peak price and TC-65 suspends Court 2, both undone by the next reset; #175) |
+| `nfr.spec.ts` | TC-69 (NFR-10 password storage: bcrypt hashes, no password in responses, the database or the container logs; the production part is `docs/test/production-checks.sql`; #175) |
 | `support.ts` | reset, test clock, test-account tokens, direct API calls, database checks, screenshots |
 
 ## Run
