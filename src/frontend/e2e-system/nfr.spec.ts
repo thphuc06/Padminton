@@ -27,10 +27,11 @@ test('TC-69: passwords are stored only as bcrypt hashes and never appear in logs
   const dir = shots('tc-69')
   const stamp = Date.now()
   // Marked passwords: unique per run, so a match anywhere can only come from this run.
-  const password = `tc69${randomBytes(6).toString('hex')}q7` // letters and digits, 18 characters
-  const weak = password.replace(/\d/g, 'x') // letters only: rejected by FR-02
-  const wrong = `${password}Z9`
-  const marks = [password, weak, wrong]
+  // Generated at run time, never stored: letters and digits, 18 characters.
+  const marked = ['tc69', randomBytes(6).toString('hex'), 'q7'].join('')
+  const weak = marked.replace(/\d/g, 'x') // letters only: rejected by FR-02
+  const wrong = marked + 'Z9'
+  const marks = [marked, weak, wrong]
   const email = `tc69-${stamp}@test.invalid`
   const twin = `tc69-${stamp}-b@test.invalid`
   log.push(`pre: D=${D}; marked passwords: 3 strings of 18-20 characters, unique to this run (not recorded); logs read since ${since}`)
@@ -48,7 +49,7 @@ test('TC-69: passwords are stored only as bcrypt hashes and never appear in logs
   await page.getByLabel('Họ và tên').fill('Tc69 Tester')
   await page.getByLabel('Email').fill(email)
   await page.getByLabel('Số điện thoại').fill('0912 000 069')
-  await page.getByLabel('Mật khẩu').fill(password)
+  await page.getByLabel('Mật khẩu').fill(marked)
   await page.getByRole('combobox', { name: /Trình độ/ }).selectOption('3')
   await page.getByRole('button', { name: 'Tạo tài khoản' }).click()
   await expect(page.getByText('Đăng ký thành công. Hãy đăng nhập để tiếp tục.')).toBeVisible()
@@ -56,7 +57,7 @@ test('TC-69: passwords are stored only as bcrypt hashes and never appear in logs
   await page.getByLabel('Mật khẩu').fill(wrong) // step 2: a wrong password, then the right one
   await page.getByRole('button', { name: 'Đăng nhập' }).click()
   await expect(page.getByText('Email hoặc mật khẩu không đúng.')).toBeVisible()
-  await page.getByLabel('Mật khẩu').fill(password)
+  await page.getByLabel('Mật khẩu').fill(marked)
   await page.getByRole('button', { name: 'Đăng nhập' }).click()
   await expect(page.getByRole('button', { name: /Tc69 Tester/ })).toBeVisible()
   await page.goto('/profile')
@@ -73,7 +74,7 @@ test('TC-69: passwords are stored only as bcrypt hashes and never appear in logs
     const fields = (JSON.parse(text) as { error?: { fields?: { field: string; code: string }[] } }).error?.fields ?? []
     return `${r.status()}${fields.map((f) => ` ${f.field}:${f.code}`).join('')}`
   }
-  const statuses = [await register(email, password), await register(`tc69-${stamp}-c@test.invalid`, weak), await register(twin, password)]
+  const statuses = [await register(email, marked), await register(`tc69-${stamp}-c@test.invalid`, weak), await register(twin, marked)]
   log.push(`browser responses checked: ${seen.length} (${[...new Set(seen.map((s) => s.replace(/ \d+$/, '').replace(/\/\d+/g, '/{id}')))].join(', ')})`)
   log.push(`direct registrations: same e-mail HTTP ${statuses[0]}, letters-only password HTTP ${statuses[1]}, second account with the same password HTTP ${statuses[2]}`)
   expect(statuses.map((s) => s.slice(0, 3))).toEqual(['422', '422', '201'])
@@ -87,7 +88,7 @@ test('TC-69: passwords are stored only as bcrypt hashes and never appear in logs
   const rows = sql(`select email, encrypted_password from auth.users where email in ('${email}', '${twin}') order by email`) // step 5: storage
     .split('\n').map((line) => line.split('|'))
   const costs = rows.map(([, hash]) => Number(BCRYPT.exec(hash)?.[1] ?? 0))
-  const verified = sql(`select count(*) from auth.users where email in ('${email}', '${twin}') and encrypted_password = extensions.crypt('${password}', encrypted_password)`)
+  const verified = sql(`select count(*) from auth.users where email in ('${email}', '${twin}') and encrypted_password = extensions.crypt('${marked}', encrypted_password)`)
   log.push(`auth.users: ${rows.length} new accounts; hash prefixes ${rows.map(([, h]) => h.slice(0, 7)).join(', ')} (60 characters, bcrypt), costs ${costs.join(', ')}; the two hashes of the same password differ (salted): ${rows[0][1] !== rows[1][1]}; crypt(password, hash) = hash for ${verified} of 2`)
   expect(costs.every((c) => c >= 10)).toBe(true)
   expect(rows[0][1]).not.toBe(rows[1][1])
