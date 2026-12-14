@@ -30,7 +30,7 @@ Test cases TC-01–TC-13 are automated and run in CI on every pull request (Sect
 | Coverage of the backend | pytest-cov | Line coverage 98.8% (gate: at least 70%, NFR-13): passed | [CI run 47824191641](https://github.com/thphuc06/Padminton/actions/runs/47824191641), 07/12/2026 |
 | End-to-end tests (Chromium, Firefox, WebKit) | Playwright | 114 passed | [CI run 47972016096](https://github.com/thphuc06/Padminton/actions/runs/47972016096), 08/12/2026 |
 
-The latest run on `main` (47972016096, 08/12/2026) failed in `backend-tests` because of defect #225; the end-to-end job of the same run passed.
+Defect #225 made `backend-tests` fail on `main` on 08/12/2026; it was fixed in PR #229 on 09/12/2026, and CI on `main` has passed since then (for example [CI run 48991761860](https://github.com/thphuc06/Padminton/actions/runs/48991761860), 12/12/2026).
 
 ## 3. Test case results
 
@@ -63,9 +63,9 @@ The latest run on `main` (47972016096, 08/12/2026) failed in `backend-tests` bec
 | TC-29 | Linh | Image larger than 5 MB and GIF file rejected | Pass | – | Production, Chrome desktop, 08/12/2026 |
 | TC-30 | Linh | Skill range [Good, Average] rejected | Pass | – | Production, Chrome desktop, 08/12/2026 |
 | TC-31 | Linh | Group sizes 0, 3 and 1.5 rejected with r = 2 | Pass | – | Production, Chrome desktop, 08/12/2026 |
-| TC-32 | Linh | 200-character message accepted; the field stops input at 200 characters, so a 201-character message cannot be entered | Pass | – | Production, Chrome desktop, 08/12/2026 |
+| TC-32 | Linh | 200-character message accepted; a 201-character message is rejected with an error beside the field (retest after PR #230; on 08/12 the field stopped input at 200 characters) | Pass | PR #230 | Production, Chrome desktop, 12/12/2026 |
 | TC-33 | Linh | Posts sorted by the lowest accepted skill level, ties by start time, in both directions | Pass | – | Production, Chrome desktop, 08/12/2026 |
-| TC-34 | Linh | Filter by Average and date shows only matching posts (start-time range filter) | Pass | – | Production, Chrome desktop, 08/12/2026 |
+| TC-34 | Linh | Filter by Average and date shows only matching posts; the time fields are now labeled as the start-time range, and a post starting at 08:00 is listed with "Giờ bắt đầu đến 09:00" (retest after PR #230) | Pass | [#233](https://github.com/thphuc06/Padminton/issues/233) | Production, Chrome desktop, 12/12/2026 |
 | TC-35 | Linh | Filter with no match shows the no-matching-sessions message | Pass | – | Production, Chrome desktop, 08/12/2026 |
 | TC-36 | Linh | Slot statuses use text or icons; skill levels are labeled self-reported | Pass | – | Production, Chrome desktop, 08/12/2026 |
 | TC-37 | Linh | h = 0 and a = 0 rejected | Pass | – | Production, Chrome desktop, 08/12/2026 |
@@ -120,7 +120,7 @@ The latest run on `main` (47972016096, 08/12/2026) failed in `backend-tests` bec
 | TC-86 | Phúc | Not run yet |  |  |  |
 | TC-87 | Minh | Base configuration. Admin 1 enters a booking on A-05 for Court 1, 18:00–19:00 on D + 1: the soft lock expires at 10:15:00 and other users see the slot as Held (soft lock); quote VND 150,000, "Thanh toán tại sân". With customer Tran Van Nam, contact 0902222333, source "Điện thoại" and 4 people, confirmation at 10:14:59 creates #B-1 (source telephone, entered by Admin 1, confirmed_at 10:14:59); the public schedule shows Booked without customer data and the administrator schedule shows the customer. auth.users stays at 8 after the booking and after Admin 1 cancels it (AC-25e); the schema has no payment table. Evidence: [screenshots](screenshots/tc-87/) | Pass | – | Local stack, APP_ENV=test, test clock 10:00, then 10:14:59 on D = 17/12/2026; build 2afa226; Chromium 159 (Playwright), 1280 px; 10/12/2026 |
 | TC-88 | Phúc | Not run yet |  |  |  |
-| TC-89 | Linh | Not run yet |  |  |  |
+| TC-89 | Linh | Moderated usability test with 5 first-time users (12, 14 and 15/12/2026): all 5 completed the direct booking from G-02 to P-03 with no errors, in 00:40–00:52 (median 00:47); 5 of 5 within 3 minutes and at most one error | Pass | – | Production |
 
 ## 4. Defects
 
@@ -130,10 +130,19 @@ The latest run on `main` (47972016096, 08/12/2026) failed in `backend-tests` bec
 | --- | --- | --- | --- | --- | --- | --- |
 | [#208](https://github.com/thphuc06/Padminton/issues/208) | Defects found in the F01/F02 review: the request transaction is committed after the response, unsafe return addresses after log-in, a tab does not follow a log-in in another tab | Not set | Not set | Closed (04/12/2026) | Code review of #204–#207 | [PR #209](https://github.com/thphuc06/Padminton/pull/209) |
 | [#225](https://github.com/thphuc06/Padminton/issues/225) | The AC-07 schedule test fails from 08/12/2026 because it depends on the real date; CI is red on `main` | High | P1 | Closed (09/12/2026) | Test runs of #175 | [PR #229](https://github.com/thphuc06/Padminton/pull/229) |
+| [#232](https://github.com/thphuc06/Padminton/issues/232) | Headcount error message "Nhập số nguyên từ 1 đến 32.767" is misleading (32.767 reads as 32) | Low | P3 | Open | TC-43 (observed during the UI runs) | – |
+| [#233](https://github.com/thphuc06/Padminton/issues/233) | Board time-filter labels "Bắt đầu từ / Bắt đầu đến" read like an end time | Low | P3 | Closed (12/12/2026) | TC-34 | PR #230 |
 
 ## 5. Usability and browser checks
 
-| Check | Requirement | Status |
-| --- | --- | --- |
-| Moderated usability test TC-89 (5 first-time users) | NFR-04 | Planned for 14–17/12/2026 |
-| Manual smoke test on Chrome, Edge, Firefox, Safari and Safari on iOS | NFR-12 | Planned for 15–16/12/2026 |
+**Moderated usability test (TC-89, NFR-04).** Five first-time users from outside the team booked Court 1, 18:00–19:00 on the next day for 4 people, each with a pre-created `@test.invalid` account, on production on 12, 14 and 15/12/2026. All five completed the task with no errors, in 00:42, 00:49, 00:52, 00:40 and 00:47 (median 00:47; limit 3:00). Result: Pass (5 of 5). The test sheet is kept in the team's PA5 folder.
+
+**Manual browser smoke test (NFR-12).** Run on production on 15/12/2026. On each browser the tester opened the court schedule, logged in, booked a court and cancelled it, and opened the recruitment board, and checked that no page needed horizontal scrolling.
+
+| Browser and version | Operating system | Viewports | Result | Notes |
+| --- | --- | --- | --- | --- |
+| Google Chrome 158.0.8127.108 | Windows 11 Pro 26H2 | 1280 and 1920 px | Pass | – |
+| Microsoft Edge 159.0.4402.55 | Windows 11 Pro 26H2 | 1280 and 1920 px | Pass | – |
+| Mozilla Firefox 162.0 (64-bit) | Windows 11 Pro 26H2 | 1280 and 1920 px | Pass | – |
+| Safari | iOS 26.6.2 (iPhone) | Phone | Pass | – |
+| Safari | macOS | – | Not tested | No Mac in the team; WebKit is covered by the Playwright tests in CI (PA4 TR10) |
