@@ -65,6 +65,8 @@ on a stronger machine than the Render free instance; record this deviation in PA
 
 ## Production run of Scenario 1 (NFR-01) – runbook
 
+**Run on 16/12/2026 from 22:14 to 22:44 (moved from 15/12), including the purges before and after; Courts 5 and 6 deleted by the project owner (Minh), Pass:** see `docs/test/load/tc-67-production-2026-12-16/summary.md`.
+
 **Decision (12/12/2026, Linh, Phúc and Minh):** 6 courts (`--courts 6`, as NFR-01 and PA4
 Table 2.5d state), web bookings only (`--web-only`), on **15/12/2026 from 20:00 to 21:30**, a time
 when nobody tests on production, before Phúc's smoke check (18/12) and the video (20/12). Code is

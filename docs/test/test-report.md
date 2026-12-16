@@ -12,10 +12,10 @@ This report records the execution of the test cases in [test-cases.md](test-case
 | --- | --- | --- | --- | --- | --- | --- |
 | Unit and integration | TC-01–TC-13 | 13 | 0 | 0 | 0 | 0 |
 | System (UI) | TC-20–TC-39 | 20 | 20 | 20 | 0 | 0 |
-| System (error, rejected and non-functional cases) | TC-40–TC-69 | 30 | 19 | 19 | 0 | 0 |
+| System (error, rejected and non-functional cases) | TC-40–TC-69 | 30 | 20 | 20 | 0 | 0 |
 | Acceptance | TC-70–TC-89 | 20 | 11 | 11 | 0 | 0 |
 | Acceptance, F10 (added in PA5) | TC-90–TC-91 | 2 | 2 | 2 | 0 | 0 |
-| **Total** |  | **85** | **52** | **52** | **0** | **0** |
+| **Total** |  | **85** | **53** | **53** | **0** | **0** |
 
 Test cases TC-01–TC-13 are automated and run in CI on every pull request (Section 2); their results are recorded in Table 3 once Phúc confirms them case by case.
 
@@ -99,7 +99,7 @@ The latest run on `main` (47972016096, 08/12/2026) failed in `backend-tests` bec
 | TC-64 | Phúc | Not run yet |  |  |  |
 | TC-65 | Phúc | Not run yet |  |  |  |
 | TC-66 | Phúc | Not run yet |  |  |  |
-| TC-67 | Minh | Local part only (10/12/2026, [summary](load/tc-67-local-2026-12-10/summary.md)): NFR-01 data set seeded through the API before each run (6 courts, 200 accounts, 504 bookings, 112 posts with holds, 336 join requests, 200 notifications). Scenario 2 (NFR-02), 5 users per request type, 1-minute ramp-up and 5-minute steady state: P95 of the nine request types 40–125 ms (limit 2,000 ms), 0 failures. Scenario 1 trial on the local stack, 10 users: P95 54 ms (schedule) and 67 ms (board). 0 HTTP 5xx in 21,000 load requests (NFR-06). Scenario 1 on production (NFR-01) is not run yet. | In progress | – | Local stack (deviation: no hosted test project), real clock; build 2afa226; Locust 2.48.0 on the same laptop (i5-14400F, Docker 8 CPUs); 10/12/2026 |
+| TC-67 | Minh | Scenario 1 (NFR-01) on production on 16/12/2026 ([summary](load/tc-67-production-2026-12-16/summary.md)): NFR-01 data set seeded through the API (6 courts, 200 `@test.invalid` accounts, 504 web bookings, 112 posts with holds, 336 join requests), 10 users, 1-minute ramp-up and 5-minute steady state: P95 773 ms for the court schedule and 783 ms for the board (limit 1,000 ms), 0 failures, 0 HTTP 5xx in 1,645 requests. Scenario 2 (NFR-02) on the local stack on 10/12/2026 ([summary](load/tc-67-local-2026-12-10/summary.md)): P95 of the nine request types 40–125 ms (limit 2,000 ms), 0 failures, 0 HTTP 5xx in 21,000 requests. Deviations: Scenario 2 on the local stack instead of a hosted test project; the production data set has 504 notifications instead of 200 (web bookings only, so the purge removes them). Production was purged and Courts 5 and 6 deleted afterwards; the counts after equal the counts before (TR8) | Pass | – | Production API `99682d6` (Render free), client on a home network with a 0.18–0.32 s round trip; Locust 2.48.0; 16/12/2026. Local stack for Scenario 2, 10/12/2026 |
 | TC-68 | Phúc | Not run yet |  |  |  |
 | TC-69 | Phúc | Not run yet |  |  |  |
 | TC-70 | Phúc | Not run yet |  |  |  |

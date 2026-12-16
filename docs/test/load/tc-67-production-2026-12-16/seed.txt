@@ -1,0 +1,7 @@
+server date 2026-12-16; days 2026-12-17 .. 2026-12-30; courts [1, 2, 3, 4, 5, 6]; web only True
+accounts: 200 registered, 0 existed
+bookings: {'web': 504}
+posts with holds: 112
+join requests: 336 Pending
+API calls: {'2xx': 1861}; 481 s
+Supabase Auth answered HTTP 429 to the log-ins of 97 of the 200 accounts (load035-load198); the script waited and retried, and every log-in succeeded (all 1,861 API calls 2xx).
