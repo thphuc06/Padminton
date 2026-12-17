@@ -1,6 +1,6 @@
 # System and acceptance runs of #176 – status and plan
 
-Owner: Minh · Issue: #176 · Last updated: 10/12/2026 · Build under test: `2afa226` (main)
+Owner: Minh · Issue: #176 · Last updated: 16/12/2026 · Build under test: `2afa226` (main)
 
 #176 covers the system and acceptance runs of F03, F04, F05, F07, F08 and F10, the load test TC-67, defect coordination, retest and regression (PA4 Table 2.8b; cross-testing rule: Minh does not run F01, F02, F06 or F09). Results go into [test-report.md](test-report.md) (Table 3) with evidence in [screenshots/](screenshots/).
 
@@ -51,17 +51,17 @@ Automated evidence = the integration or e2e tests that check the same acceptance
 | TC-79 | F08 | High | **Pass** 10/12 | `f08.spec.ts` | `f08-post`, 10:00 | `test_ac37…`, e2e `uc10-uc11` |
 | TC-80 | F08 | High | **Pass** 10/12 | `f08.spec.ts` | `tc-80`, 11:00 | `test_ac39_and_ac44…`, `test_ac42…` |
 | TC-81 | F08 | Medium | **Pass** 10/12 | `f08.spec.ts` | `tc-80`, 11:00 | `test_ac38_submission_boundaries…` (a rejection keeps r = 2), `test_notifications_api::test_ac49…`; no e2e test rejects a request |
-| F10 AC-49 | F10 | Could | To do (needs an ID) | | | `test_notifications_api::test_ac49…`, e2e `uc16` |
-| F10 AC-50 | F10 | Could | To do (needs an ID) | | clock 12:29:59 / 12:30:00 | `test_notifications_api::test_ac50…` |
-| TC-67 | Load | High | **Local part done** 10/12 (Scenario 2: 9/9 P95 ≤ 2.0 s; Scenario 1 trial); production Scenario 1 to do | `scripts/load/run_local.sh` | NFR-01 data set, real clock | — |
+| TC-90 (AC-49) | F10 | Could | **Pass** 12/12 | `f10.spec.ts` | `tc-90`, 11:00 / 11:05 / 11:10 | `test_notifications_api::test_ac49…`, e2e `uc16` |
+| TC-91 (AC-50) | F10 | Could | **Pass** 12/12 | `f10.spec.ts` | `tc-91`, 12:15, 12:29:59 / 12:30:00 / 12:30:01, 12:59:59 / 13:00:00 | `test_notifications_api::test_ac50…` |
+| TC-67 | Load | High | **Pass** 16/12 (Scenario 1 on production: P95 773 / 783 ms; Scenario 2 local 10/12: 9/9 ≤ 125 ms) | `scripts/load/` | NFR-01 data set: production 16/12 (6 courts, web only), local 10/12 | — |
 
 ## Next steps, in order
 
 1. ~~F05~~ done on 10/12: 8 of 8 passed (`f05.spec.ts`, scenario folders `tc-50`, `tc-51`, `tc-82`, `f05-external`). TC-51 to TC-53, TC-76, TC-82, TC-83 and TC-87 have no 4.2 specification: their steps and expected results follow the acceptance criteria named in Table 4.1 (PA2 Section 5.4); ask Loan to confirm them (PA4 Table 2.8b).
 2. ~~F08~~ done on 10/12: 8 of 8 passed (`f08.spec.ts`, scenario folders `f08-post`, `tc-58` to `tc-62`, `tc-80`). Only TC-61 and TC-80 have a 4.2 specification; the other six follow AC-06, AC-37, AC-38, AC-41, AC-42 and AC-43: ask Loan to confirm them.
 3. ~~F07~~ done on 10/12: TC-78 passed (`f07.spec.ts`, scenario `uc-09`); no 4.2 specification, so it follows AC-35a and AC-35b.
-4. **F10**: agree two IDs with Linh (test documents) and Loan (acceptance cases), proposed **TC-90 (AC-49)** and **TC-91 (AC-50)**, since TC-40–TC-69 and TC-70–TC-89 are all used; then run them.
-5. **TC-67**: the local part is done on 10/12 ([summary](load/tc-67-local-2026-12-10/summary.md); scripts in [scripts/load/](../../scripts/load/README.md)). To do: Scenario 1 on production, only after the team agrees and Phúc is told (TR8). Original plan: a script that generates the NFR-01 data set (6 courts, 14 days, 200 accounts `@test.invalid`, 504 bookings, 112 posts with holds, 336 requests, 200 notifications) through the API; a Locust file with Scenario 1 (10 users, schedule and board, P95 ≤ 1.0 s, production) and Scenario 2 (5 users per write type, P95 ≤ 2.0 s, local stack, a deviation from the PA4 "test project"); remove the data afterwards (purge for `@test.invalid`, suspend or delete the extra courts). Tell Phúc before seeding production (TR8) and measure the round-trip time first (TR9).
+4. ~~F10~~ run on 10/12 and again on 12/12 on `99682d6` (main after PR #231), the run recorded in the report: TC-90 and TC-91 passed (`f10.spec.ts`, scenarios `tc-90`, `tc-91`; specifications 4.2.21 and 4.2.22 and the FR-50–FR-52 rows of the traceability matrix added to test-cases.md). The IDs were agreed in PR #231 (Linh, 11/12).
+5. ~~TC-67~~ **Pass.** Scenario 1 (NFR-01) ran on production on 16/12/2026 from 22:14 to 22:44, moved from the 15/12 slot decided on 12/12 ([summary](load/tc-67-production-2026-12-16/summary.md)): 6 courts with `--web-only` on build `99682d6`, P95 773 ms (schedule) and 783 ms (board), 0 HTTP 5xx in 1,645 requests. The purge workflow ran before (5 `@test.invalid` accounts left from earlier test sessions) and after the run (dry run and apply matched: 200 accounts, 616 claims, 504 bookings, 112 posts, 336 requests, 504 notifications), and Courts 5 and 6 were deleted with SQL by the project owner (Minh) instead of Phúc; the counts after equal the counts before (TR8). Scenario 2 (NFR-02) ran on the local stack on 10/12 ([summary](load/tc-67-local-2026-12-10/summary.md)). Scripts and runbook: [scripts/load/](../../scripts/load/README.md); the production procedure was rehearsed on the local stack on 10/12 with both court options. Deviations for PA5 Section 2.5 (Loan): Scenario 2 on the local stack instead of a hosted test project; 504 notifications instead of 200 in the production data set. To confirm: the 5xx count of the Render log for 22:14–22:44 (NFR-06; the Locust report has none).
 6. Record every result, open defects, coordinate fixes, retest; final regression on the frozen build on 18–19/12 (`npm run test:system`, the CI suite and the affected cases).
 
 ## Observations (not defects)
@@ -72,11 +72,13 @@ Automated evidence = the integration or e2e tests that check the same acceptance
 - A-05 grid (TC-82): a one-hour cell cuts the name to two letters ("Ng…"); the records table under the grid shows every name in full (AC-21a). Cosmetic, not a defect.
 - A-05 "Thêm lịch đặt" (TC-50, TC-51): a Suspended court is disabled in the court list and occupied starts are not offered, so the UI prevents the request instead of showing a rejection; the API rejects the same requests (HTTP 422 `court_suspended`, HTTP 409 `interval_taken`).
 - A guest who opens /admin/schedule gets the log-in form on the same URL, with no schedule data (TC-53).
+- Notifications (TC-90): another player who opens someone else's notification gets HTTP 404, not 403, because the query only looks at the caller's own notifications; nothing is revealed or changed. Converting a hold (TC-91) records the host's `booking_confirmed` notification, as every web booking does (FR-50).
 - M-04 (TC-60): a group larger than the places left cannot be approved in the UI ("Duyệt" is disabled with "Nhóm cần 2 chỗ, còn 1 chỗ."); the API rejects the same approval with HTTP 409 `insufficient_places`.
 - M-02 (TC-59): the host, a player with a Pending request and a rejected player see no request form; the API rejects their requests with HTTP 403 or 409.
 
 ## Checks that the scripts catch defects
 
+- F10 on 10/12: run three times with the same result; negative controls fail as expected (Player C opening B's notification expected to succeed: HTTP 404; a warning expected at 12:29:59: none). The "no warning" checks wait for the page's own hold-warnings response before looking at the page. The whole system suite (F03, F04, F05, F07, F08, F10) passed: 32 of 32, on 10/12 and again on 12/12 on `99682d6`.
 - TC-67 on 10/12: Locust's own P95 per request (`*_stats.csv`) matches `summary.py` within a few milliseconds (Locust rounds its percentiles). The EditUser run printed a Locust "I/O operation on closed file" traceback from its CSV writer at shutdown; its statistics are complete, so it is a Locust message, not a defect.
 - F07 negative control on 10/12: TC-78 expecting B → C → A → D for "sớm nhất trước" fails. The run was repeated twice with the same result.
 - F08 negative controls on 10/12 (temporary copy, deleted afterwards): TC-80 approving R2 (1 person) instead of R1 fails (no "Đã duyệt nhóm của Le Minh Khoa."); TC-62 expecting no phone number at 18:59:59 fails (the API still returns both numbers). TC-61 winners varied between Player C and Player D across runs (6/5, 8/3, 5/6), so the two approvals really ran concurrently (TR1). Each F08 run was repeated twice with the same result.

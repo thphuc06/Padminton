@@ -1,0 +1,18 @@
+TC-67 Scenario 1 on production, started 2026-12-16T22:17:46+07:00
+API: https://padminton-api.onrender.com
+health: {"status":"ok","commit":"99682d6c6c65e22bf6f619ef47492820f579dd69"}
+last Deploy on main: 99682d6 success 2026-12-12T15:37:52Z
+Round trip to /health (TR9), 10 requests, seconds:
+0.308366
+0.238623
+0.262732
+0.182480
+0.258809
+0.210490
+0.323890
+0.218981
+0.260199
+0.227923
+Client: Minh's laptop (Intel Core i5-14400F, Windows 11 Pro), home network
+Locust started 2026-12-16T22:26:12+07:00
+Locust finished 2026-12-16T22:32:20+07:00 exit 0
