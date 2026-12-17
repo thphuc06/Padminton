@@ -22,6 +22,26 @@ The manifest (accounts, posts, free intervals; no passwords or tokens) is writte
     uv run --env-file ../../.env python ../../scripts/load/nfr01_data.py seed
     uv run --env-file ../../.env python ../../scripts/load/nfr01_data.py report
 
+For production (Scenario 1 of TC-67, only with the team's approval, PA4 TR8):
+
+  * --web-only makes all 504 bookings web bookings of the load accounts, so the purge workflow
+    (purge-test-registrations, which removes what @test.invalid accounts own) deletes every
+    booking. External bookings belong to the administrators and would stay behind. The data
+    set then has 504 notifications instead of 200; Scenario 1 does not read notifications.
+  * --courts 4 keeps the four existing courts (9 bookings per court and day: 05:00, 06:00,
+    08:00, 09:00, 11:00, 12:00, 14:00, 15:00, 16:00), so no court has to be added; --courts 6
+    adds Courts 5 and 6, which `suspend-extra-courts` suspends afterwards (courts cannot be
+    deleted).
+  * A non-local API needs --api and --allow-remote; `seed` stops if load001@test.invalid
+    already exists (purge first). `report` counts what the administrator schedule shows, to
+    compare the data before and after a session.
+
+    ... nfr01_data.py report --api <API>
+    ... nfr01_data.py seed --api <API> --allow-remote --web-only --courts 4
+    (Locust ReadUser, then the purge workflow)
+    ... nfr01_data.py suspend-extra-courts --api <API> --allow-remote     # only with --courts 6
+    ... nfr01_data.py report --api <API>
+
 Accounts use TEST_PLAYER_PASSWORD; administrators TEST_ADMIN_PASSWORD. Passwords and tokens
 are never printed. Only a local API is called unless --api is given explicitly.
 """
@@ -47,13 +67,15 @@ LOCAL_HOSTS = {"localhost", "127.0.0.1"}
 DAYS = 14
 ACCOUNTS = 200
 HOSTS = 56  # load001-load056 host two posts each (L = 2)
-BOOKING_HOURS = (6, 8, 10, 12, 14, 16)
+BOOKING_HOURS = {6: (6, 8, 10, 12, 14, 16), 4: (5, 6, 8, 9, 11, 12, 14, 15, 16)}
+EXTRA_COURTS = ("Court 5", "Court 6")
 POST_HOURS = (18, 20)
 POST_COURTS = 4
 WEB_BOOKINGS = 200
 REQUESTS_PER_POST = 3
 RANGES = ((1, 3), (2, 4), (3, 5), (1, 5))
 DEFAULT_MANIFEST = Path(tempfile.gettempdir()) / "padminton-nfr01-manifest.json"
+RATE_LIMIT_WAIT = 20 * 60  # seconds
 
 
 def env(name: str) -> str:
@@ -87,22 +109,28 @@ class Api:
                 return self.tokens[who]
         password = env("TEST_ADMIN_PASSWORD" if who.startswith("admin") else "TEST_PLAYER_PASSWORD")
         address = who if "@" in who else f"{who}@padminton.vn"
-        for attempt in range(8):
+        # Supabase Auth limits password log-ins per IP address (HTTP 429). Production may
+        # throttle the 200 log-ins of a seed: wait and retry, for up to RATE_LIMIT_WAIT.
+        deadline = time.monotonic() + RATE_LIMIT_WAIT
+        attempt = 0
+        while True:
             r = httpx.post(
                 self.auth,
                 headers={"apikey": env("SUPABASE_ANON_KEY")},
                 json={"email": address, "password": password},
                 timeout=30,
             )
-            if r.status_code == 429:  # Supabase Auth rate limit: wait and retry
-                time.sleep(2 * (attempt + 1))
+            if r.status_code == 429 and time.monotonic() < deadline:
+                attempt += 1
+                if attempt == 1 or attempt % 5 == 0:
+                    print(f"Supabase Auth rate limit (HTTP 429) for {address}: waiting", flush=True)
+                time.sleep(min(60, 5 * attempt))
                 continue
             if r.status_code != 200:
                 raise SystemExit(f"log-in of {address} failed: HTTP {r.status_code}")
             with self.lock:
                 self.tokens[who] = r.json()["access_token"]
                 return self.tokens[who]
-        raise SystemExit(f"log-in of {address} kept hitting the rate limit")
 
     def call(self, who: str | None, method: str, path: str, **kwargs: object) -> httpx.Response:
         headers = {"Authorization": f"Bearer {self.token(who)}"} if who else {}
@@ -130,10 +158,10 @@ def server_today(api: Api) -> date:
     return date.fromisoformat(api.ok(None, "GET", "/schedule?court_id=1", 200)["date"])
 
 
-def ensure_courts(api: Api) -> list[dict]:
+def ensure_courts(api: Api, count: int) -> list[dict]:
     settings = api.ok("admin1", "GET", "/admin/court-settings", 200)
     names = {court["name"] for court in settings["courts"]}
-    for name in ("Court 5", "Court 6"):
+    for name in EXTRA_COURTS if count == 6 else ():
         if name not in names:
             api.ok(
                 "admin1",
@@ -144,9 +172,35 @@ def ensure_courts(api: Api) -> list[dict]:
             )
     courts = api.ok(None, "GET", "/courts", 200)
     active = [c for c in courts if c["status"] == "active"]
-    if len(active) < 6:
-        raise SystemExit(f"6 active courts are needed, found {len(active)}")
-    return sorted(active, key=lambda c: c["id"])[:6]
+    if len(active) < count:
+        raise SystemExit(f"{count} active courts are needed, found {len(active)}")
+    return sorted(active, key=lambda c: c["id"])[:count]
+
+
+def already_seeded(api: Api) -> bool:
+    """True when load001@test.invalid can log in, i.e. a data set was seeded and not purged."""
+    r = httpx.post(
+        api.auth,
+        headers={"apikey": env("SUPABASE_ANON_KEY")},
+        json={"email": email(1), "password": env("TEST_PLAYER_PASSWORD")},
+        timeout=30,
+    )
+    return r.status_code == 200
+
+
+def suspend_extra_courts(api: Api) -> None:
+    settings = api.ok("admin1", "GET", "/admin/court-settings", 200)
+    for court in settings["courts"]:
+        if court["name"] in EXTRA_COURTS and court["status"] == "active":
+            body = {
+                "name": court["name"],
+                "description": court["description"],
+                "status": "suspended",
+            }
+            api.ok("admin1", "PUT", f"/admin/courts/{court['id']}", 200, json=body)
+            print(f"{court['name']} suspended")
+        elif court["name"] in EXTRA_COURTS:
+            print(f"{court['name']} already {court['status']}")
 
 
 def register(api: Api, i: int) -> dict:
@@ -220,12 +274,17 @@ def create_post(
     return keep | {"start": post["start"], "end": post["end"]}
 
 
-def seed(api: Api, manifest: Path, parallel: int) -> None:
+def seed(api: Api, manifest: Path, parallel: int, court_count: int, web_only: bool) -> None:
     started = time.monotonic()
+    if already_seeded(api):
+        raise SystemExit(f"{email(1)} already exists: run the purge before seeding again")
     today = server_today(api)
     days = [today + timedelta(days=d) for d in range(1, DAYS + 1)]
-    courts = [c["id"] for c in ensure_courts(api)]
-    print(f"server date {today}; days {days[0]} .. {days[-1]}; courts {courts}")
+    courts = [c["id"] for c in ensure_courts(api, court_count)]
+    hours = BOOKING_HOURS[court_count]
+    print(
+        f"server date {today}; days {days[0]} .. {days[-1]}; courts {courts}; web only {web_only}"
+    )
 
     with ThreadPoolExecutor(parallel) as pool:
         accounts = list(pool.map(lambda i: register(api, i), range(1, ACCOUNTS + 1)))
@@ -233,10 +292,10 @@ def seed(api: Api, manifest: Path, parallel: int) -> None:
     print(f"accounts: {new} registered, {len(accounts) - new} existed")
     players = [a for a in accounts if a["i"] > HOSTS]
 
-    slots = [(court, day, hour) for day in days for court in courts for hour in BOOKING_HOURS]
+    slots = [(court, day, hour) for day in days for court in courts for hour in hours]
     order = list(range(len(slots)))
     random.Random(67).shuffle(order)  # noqa: S311 - a fixed order, not a secret
-    web = set(order[:WEB_BOOKINGS])
+    web = set(order if web_only else order[:WEB_BOOKINGS])
     jobs = [
         {
             "n": n,
@@ -291,6 +350,7 @@ def seed(api: Api, manifest: Path, parallel: int) -> None:
         "server_date": today.isoformat(),
         "days": [d.isoformat() for d in days],
         "courts": courts,
+        "web_only": web_only,
         "accounts": [{k: a[k] for k in ("i", "email", "id", "skill")} for a in accounts],
         "hosts": hosts,
         "players": [p["email"] for p in players],
@@ -316,8 +376,17 @@ def report(api: Api, manifest: Path) -> None:
                 labels[s["status"] + ("/" + s["held_kind"] if s.get("held_kind") else "")] += 1
     board = api.ok(None, "GET", "/posts", 200)
     board_posts = board if isinstance(board, list) else board.get("posts", board.get("items", []))
+    entries: Counter[str] = Counter()
+    load = 0
+    for day in days:
+        schedule = api.ok("admin1", "GET", f"/admin/schedule?date={day.isoformat()}", 200)
+        for e in schedule["entries"]:
+            entries[f"{e['kind']}/{e.get('source') or '-'}/{e['status']}"] += 1
+            names = (e.get("owner_name") or "", e.get("customer_name") or "")
+            load += any(n.startswith(("Load Player", "Load customer")) for n in names)
     print(f"courts: {len(courts)} ({', '.join(c['name'] + ' ' + c['status'] for c in courts)})")
     print(f"slots over {days[0]} .. {days[-1]}: {dict(labels)}")
+    print(f"administrator schedule entries: {dict(entries)}; of load accounts or customers: {load}")
     print(f"open posts on the board: {len(board_posts)}")
     if data:
         sizes = {key: len(data[key]) for key in ("accounts", "posts", "free_intervals")}
@@ -326,17 +395,25 @@ def report(api: Api, manifest: Path) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("command", choices=["seed", "report"])
+    parser.add_argument("command", choices=["seed", "report", "suspend-extra-courts"])
     parser.add_argument("--api", help="API base URL; anything but localhost must be explicit")
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--parallel", type=int, default=4, help="concurrent calls")
+    parser.add_argument("--courts", type=int, choices=[4, 6], default=6, help="courts to use")
+    parser.add_argument("--web-only", action="store_true", help="all bookings are web bookings")
+    parser.add_argument("--allow-remote", action="store_true", help="allow writes to a remote API")
     args = parser.parse_args(argv)
     base = (args.api or os.environ.get("API_BASE_URL") or "http://localhost:8000").rstrip("/")
-    if urlparse(base).hostname not in LOCAL_HOSTS and not args.api:
+    local = urlparse(base).hostname in LOCAL_HOSTS
+    if not local and not args.api:
         raise SystemExit(f"API_BASE_URL is {base}: pass --api to call a non-local API")
+    if not local and args.command != "report" and not args.allow_remote:
+        raise SystemExit(f"{args.command} writes to {base}: pass --allow-remote (PA4 TR8)")
     api = Api(base)
     if args.command == "seed":
-        seed(api, args.manifest, args.parallel)
+        seed(api, args.manifest, args.parallel, args.courts, args.web_only)
+    elif args.command == "suspend-extra-courts":
+        suspend_extra_courts(api)
     else:
         report(api, args.manifest)
     return 0

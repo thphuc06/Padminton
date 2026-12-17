@@ -1,0 +1,4 @@
+courts: 4 (Court 1 active, Court 2 active, Court 3 active, Court 4 active)
+slots over 2026-12-17 .. 2026-12-30: {'available': 952}
+administrator schedule entries: {}; of load accounts or customers: 0
+open posts on the board: 0

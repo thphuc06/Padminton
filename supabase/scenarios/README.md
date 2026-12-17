@@ -16,11 +16,16 @@ Each folder holds the pre-conditions of one or more test cases (PA4 Section 4) a
 
 | Folder | Test cases | Data | Test clock |
 |---|---|---|---|
-| (none: omit `--scenarios`) | TC-43, TC-44, TC-45, TC-46, TC-74 | Base configuration only | 10:00 on D |
+| (none: omit `--scenarios`) | TC-43, TC-44, TC-45, TC-46, TC-74; TC-70, TC-71, TC-72, TC-84 (no clock needed); TC-77 (10:00 on D) | Base configuration only | 10:00 on D |
 | `tc-40-41` | TC-40, TC-41 | Post P of Player A holding Court 2, 19:00-21:00 on D, deadline 13:00 | 10:30 on D |
 | `tc-42` | TC-42 | Confirmed booking of Player B, Court 1, 18:00-19:00 on D | 10:30 on D |
 | `f04-cancellation` | TC-47, TC-48, TC-75 | W1 (web, Player A, Court 1) and E1 (Telephone, Admin 1, customer "Le Minh Khoa"), 18:00-19:00 on D | 12:00:01, 11:59:59 or 12:00:00 on D |
 | `tc-49` | TC-49 | Court Secured post of Player A, Court 3, 19:00-21:00 on D, 2 Approved and 1 Pending request | 10:30 on D |
+| `tc-54` | TC-54, TC-57 | Post P of Player A, Court 2, 19:00-21:00 on D, [Average, Good], h = 4, a = 2, deadline 13:00; Player B Approved (q = 1), Player C Pending | 12:59:59 on D (TC-54), 10:30 on D (TC-57) |
+| `tc-55` | TC-55 | Two valid holds of Player A: P on Court 2, 19:00-21:00 on D (deadline 13:00), Q on Court 3, 19:00-21:00 on D + 1 | 10:30 on D |
+| `tc-88` | TC-88 | P with Players B and C Approved (q = a = 2, Full) and Player D's request Invalid | 10:30 on D |
+| `f09-hold` | TC-56, TC-63, TC-64, TC-65, TC-66, TC-86 | P with Players B and C Approved (q = 2, p = h + q = 6, quote VND 300,000) | 10:30 or 11:00 on D (TC-64 run 1: 12:59, then 13:00) |
+| `tc-73` | TC-73 | Court 1 on D: hold 14:00-15:00 (deadline 13:00, inserted directly, see the file), web booking 16:00-17:00, external booking 17:00-18:00; the run adds Player B's soft lock on 15:00-16:00 at 10:25 | 10:30 on D |
 | `tc-85` | TC-85 | Confirmed booking of Player B, Court 1, 17:00-18:00 on D | 10:00 on D |
 | (none) | TC-76, TC-87 | Base configuration only (TC-76 adds Court 5: local stack only) | 10:00 on D |
 | `tc-50` | TC-50 | Court 1 on D + 1: Player B's bookings 18:00-19:00 and 21:00-22:00, Player A's hold 20:00-21:00 (deadline 14:00 on D + 1) | 10:00 on D |
@@ -33,6 +38,8 @@ Each folder holds the pre-conditions of one or more test cases (PA4 Section 4) a
 | `tc-61` | TC-61 | P with Player B Approved (q = 1), Players C and D Pending for 1 | 10:30 on D |
 | `tc-62` | TC-62 | P with Player B Pending | 11:00 on D, then 13:00, 18:59:59-19:00:01 |
 | `tc-80` | TC-80, TC-81 | P with Pending requests of Player B (2), C (1) and D (1) | 11:00 on D |
+| `tc-90` | TC-90 | P of Player A with Player B's Pending request; no notification | 11:00 on D |
+| `tc-91` | TC-91 | Posts P (Court 2) and Q (Court 3) of Player A, both holds until 13:00 | 12:15 on D |
 | `tc-82` | TC-82 | Two web bookings, one counter booking, one Canceled booking and one hold on D; the run adds Player D's soft lock | 10:00 on D |
 | `uc-09` | TC-33, TC-34, TC-35, TC-78 | Recruitment board posts (see the file) | 10:00 on D |
 
