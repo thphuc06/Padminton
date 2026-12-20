@@ -133,6 +133,10 @@ function BookingForm({ quote, loadedAt, operationId, interval, back }: {
 
   const count = Number(headcount)
   const valid = /^\d+$/.test(headcount) && count >= 1 && count <= HEADCOUNT_MAX
+  // BR-18 asks only for an integer of at least 1; HEADCOUNT_MAX is the smallint limit, not a rule (#232).
+  const headcountError = !headcount || valid
+    ? undefined
+    : count > HEADCOUNT_MAX && /^\d+$/.test(headcount) ? 'Số người chơi quá lớn.' : 'Nhập số nguyên từ 1 trở lên.'
   const deadlinePassed = Date.parse(quote.cancellation_deadline) < Date.parse(quote.server_time) + elapsed
   const minutes = String(Math.floor(remaining / 60)).padStart(2, '0')
   const seconds = String(remaining % 60).padStart(2, '0')
@@ -203,7 +207,7 @@ function BookingForm({ quote, loadedAt, operationId, interval, back }: {
           value={headcount}
           onChange={(event) => setHeadcount(event.target.value)}
           hint="Nhập ít nhất 1 người để xác nhận. Số người không làm thay đổi giá."
-          error={headcount && !valid ? 'Nhập số nguyên từ 1 đến 32.767.' : undefined}
+          error={headcountError}
         />
         <p className="booking-notice booking-notice--info">
           <InfoIcon className="inline-icon" />

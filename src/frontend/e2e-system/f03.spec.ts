@@ -123,10 +123,10 @@ test('TC-43: headcount 0 and 1.5 are rejected; 1 and 9 are accepted (DT-1 R7, R1
   const confirm = page.getByRole('button', { name: 'Xác nhận đặt sân' })
   for (const value of ['0', '1.5']) {
     await field.fill(value)
-    await expect(page.getByText('Nhập số nguyên từ 1 đến 32.767.')).toBeVisible()
+    await expect(page.getByText('Nhập số nguyên từ 1 trở lên.')).toBeVisible()
     await expect(confirm).toBeDisabled()
     await expect(page).toHaveURL(/\/bookings\/new/)
-    log.push(`run 1 UI headcount ${value}: field error "Nhập số nguyên từ 1 đến 32.767.", "Xác nhận đặt sân" disabled, no booking`)
+    log.push(`run 1 UI headcount ${value}: field error "Nhập số nguyên từ 1 trở lên.", "Xác nhận đặt sân" disabled, no booking`)
     await page.screenshot({ path: dir + `1-headcount-${value.replace('.', '_')}.png` })
   }
   const lock = await api(request, 'playerb', 'PUT', '/booking-attempts/' + randomUUID(), iv(2, D, '18:00', '19:00'))
