@@ -1,0 +1,11 @@
+TC-46 step log of the final regression run (19/12/2026), build c69e77a, local stack with APP_ENV=test,
+test clock 10:00 on D = 26/12/2026, npm run test:system (f03.spec.ts). TC-46 is an API-level case (a player and
+an administrator request the same interval at the same moment), so it has no screenshot.
+
+=== TC-46
+Court 4 16:00: player HTTP 409, admin HTTP 200
+Court 4 17:00: player HTTP 200, admin HTTP 409
+Court 4 18:00: player HTTP 409, admin HTTP 200
+Court 4 19:00: player HTTP 200, admin HTTP 409
+Court 4 20:00: player HTTP 409, admin HTTP 200
+post: active bookings on Court 4 = 5 (one per interval); claims booking|active|16:00|17:00|Court 4|admin1@padminton.vn|- ; booking|active|17:00|18:00|Court 4|playerb@padminton.vn|- ; booking|active|18:00|19:00|Court 4|admin1@padminton.vn|- ; booking|active|19:00|20:00|Court 4|playerb@padminton.vn|- ; booking|active|20:00|21:00|Court 4|admin1@padminton.vn|-
