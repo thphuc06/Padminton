@@ -75,7 +75,7 @@ const FIELD_MESSAGES: Record<string, Record<string, string>> = {
     out_of_range: 'Số người cần tuyển thêm là số nguyên từ 1 trở lên.',
     int_parsing: 'Số người cần tuyển thêm là số nguyên từ 1 trở lên.',
     below_approved: 'Số người cần tuyển không được ít hơn số người đã được duyệt.',
-    total_out_of_range: 'Nhóm của bạn và số người cần tuyển thêm cộng lại tối đa 32.767 người.',
+    total_out_of_range: 'Nhóm của bạn và số người cần tuyển thêm cộng lại quá lớn.',
   },
   images: {
     too_many: 'Mỗi kèo có tối đa 3 ảnh.',
@@ -88,7 +88,7 @@ const FIELD_MESSAGES: Record<string, Record<string, string>> = {
   // F09 (UC-15): the booking headcount p of a converted hold (BR-18).
   headcount: {
     below_planned: 'Số người chơi phải ít nhất bằng nhóm của bạn cộng số người đã được duyệt.',
-    out_of_range: 'Số người chơi tối đa 32.767.',
+    out_of_range: 'Số người chơi quá lớn.',
   },
   // The interval chosen on G-02 (UC-14, BR-07): shown above the form, with a link to choose again.
   court_id: {
