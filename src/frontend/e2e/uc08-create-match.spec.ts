@@ -113,10 +113,10 @@ test('invalid fields and files are reported before anything is sent (AC-27, NFR-
   await page.getByLabel('Nhóm của bạn').fill('32767')
   await page.getByLabel('Cần tuyển thêm').fill('1')
   await page.getByRole('button', { name: 'Đăng kèo và giữ sân' }).click()
-  await expect(page.getByText('Nhóm của bạn và số người cần tuyển thêm cộng lại tối đa 32.767 người.')).toBeVisible()
+  await expect(page.getByText('Nhóm của bạn và số người cần tuyển thêm cộng lại quá lớn.')).toBeVisible()
   await page.getByLabel('Nhóm của bạn').fill('32766')
   await page.getByRole('button', { name: 'Đăng kèo và giữ sân' }).click()
-  await expect(page.getByText('Nhóm của bạn và số người cần tuyển thêm cộng lại tối đa 32.767 người.')).toHaveCount(0)
+  await expect(page.getByText('Nhóm của bạn và số người cần tuyển thêm cộng lại quá lớn.')).toHaveCount(0)
 
   // NFR-03: a GIF and a file over 5,242,880 bytes are refused; a fourth image is never added.
   const files = page.locator('input[type="file"]')

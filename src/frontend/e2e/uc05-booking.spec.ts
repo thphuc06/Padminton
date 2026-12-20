@@ -58,9 +58,17 @@ test('UC-05: a player releases a soft lock, then confirms a two-slot booking', a
   await start()
   const headcount = page.getByLabel('Số người chơi')
   const confirm = page.getByRole('button', { name: 'Xác nhận đặt sân' })
-  await headcount.fill('1.5')
+  // BR-18: an integer of at least 1; the smallint limit is not shown as a range (#232).
+  for (const value of ['1.5', '0']) {
+    await headcount.fill(value)
+    await expect(page.getByText('Nhập số nguyên từ 1 trở lên.')).toBeVisible()
+    await expect(confirm).toBeDisabled()
+  }
+  await headcount.fill('32768')
+  await expect(page.getByText('Số người chơi quá lớn.')).toBeVisible()
   await expect(confirm).toBeDisabled()
   await headcount.fill('4')
+  await expect(page.getByText('Nhập số nguyên từ 1 trở lên.')).toHaveCount(0)
   await expect(page.getByRole('complementary', { name: 'Giá đặt sân' })).toContainText('270.000 đ')
   expect(await page.evaluate<number>('document.documentElement.scrollWidth')).toBeLessThanOrEqual(360)
   await page.route('**/booking-attempts/*/confirm', (route) => route.fulfill({
