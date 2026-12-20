@@ -88,6 +88,28 @@ test('a guest sees the courts, the address, the opening hours and the prices (FR
   await expect(page).toHaveURL(/part=evening/)
 })
 
+// The natural width of a loaded image, or 0 while it is still loading.
+function loaded(img: unknown): number {
+  const image = img as { complete: boolean; naturalWidth: number }
+  return image.complete ? image.naturalWidth : 0
+}
+
+test('each court shows its own photo on the list and on its details page (G-01, G-02)', async ({ page }) => {
+  // Photos are matched by the number at the end of the court name ("Court 1" → 1).
+  await page.goto(`/?date=${FUTURE}`)
+  const court1 = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Court 1' }) })
+  const card = court1.locator('.court-card__visual--photo img')
+  await expect(card).toHaveAttribute('src', '/court-photos/card/1.webp')
+  await expect(card).toHaveAttribute('alt', '')
+  await card.scrollIntoViewIfNeeded()
+  await expect.poll(() => card.evaluate(loaded)).toBe(800)
+
+  await openCourt1(page)
+  const hero = page.locator('.court-hero img')
+  await expect(hero).toHaveAttribute('src', '/court-photos/hero/1.webp')
+  await expect.poll(() => hero.evaluate(loaded)).toBe(1500)
+})
+
 test('a guest chooses consecutive slots, logs in and continues to the booking (UC-04, G-03)', async ({ page }, info) => {
   // P-03 now acquires a real lock. Avoid sharing this date with read-only cases or other browsers.
   const day = venueDate(50 + info.parallelIndex)
