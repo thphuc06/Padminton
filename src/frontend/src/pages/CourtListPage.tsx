@@ -8,6 +8,7 @@ import { SelectField } from '../components/Field'
 import { BanIcon, CheckCircleIcon, ClockIcon, CourtIcon, InfoIcon, MapPinIcon, TagIcon } from '../components/Icons'
 import { LoadError } from '../components/LoadError'
 import { LoadingState } from '../components/LoadingState'
+import { courtPhoto } from '../lib/courtPhotos'
 import { formatVnd, isIsoDate, venueToday } from '../lib/format'
 import { usePageTitle } from '../lib/usePageTitle'
 import { DAY_PARTS, dayPartLabel, inDayPart, isDayPart, priceRange, priceRows, slotUnit, venueAddress, type DayPart } from '../lib/venue'
@@ -199,11 +200,18 @@ function CourtCards({
         <ul className="court-grid">
           {shown.map(({ court: { court }, free }) => {
             const suspended = court.status === 'suspended'
+            const photo = courtPhoto(court.name)
             return (
               <li key={court.id} className="court-card card">
-                <div className="court-card__visual" aria-hidden="true">
-                  <CourtIcon />
-                </div>
+                {photo ? (
+                  <div className={'court-card__visual court-card__visual--photo' + (suspended ? ' court-card__visual--off' : '')} aria-hidden="true">
+                    <img src={photo.card} alt="" width={800} height={400} loading="lazy" decoding="async" />
+                  </div>
+                ) : (
+                  <div className="court-card__visual" aria-hidden="true">
+                    <CourtIcon />
+                  </div>
+                )}
                 <div className="court-card__body">
                   <h2 className="court-card__name">{court.name}</h2>
                   {court.description && <p className="court-card__desc muted">{court.description}</p>}

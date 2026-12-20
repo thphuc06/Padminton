@@ -941,7 +941,7 @@ a {
   display: grid;
   place-items: center;
   height: 7rem;
-  /* A plain court drawing: the data model has no court photos. */
+  /* A plain court drawing, for a court without a team photo (src/lib/courtPhotos.ts). */
   background:
     linear-gradient(90deg, transparent calc(50% - 1px), rgb(15 118 110 / 25%) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
     var(--color-primary-soft);
@@ -951,6 +951,47 @@ a {
 .court-card__visual svg {
   width: 2.5rem;
   height: 2.5rem;
+}
+
+/* Team photo of the court (2:1); it replaces the drawing and keeps the same place. */
+.court-card__visual--photo {
+  display: block;
+  height: auto;
+  aspect-ratio: 2 / 1;
+  background: var(--color-primary-soft);
+}
+
+.court-card__visual--photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* A suspended court: the photo is greyed out, as its status says no booking is taken. */
+.court-card__visual--off img,
+.court-hero--off img {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+/* G-02: the same court's photo as a banner above its name (3:1). */
+.court-hero {
+  margin-bottom: 1rem;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--color-primary-soft);
+  /* About 3:1, but at most 15rem high, so the slot grid (the main task) stays near the top. */
+  height: min(15rem, 30vw);
+}
+
+.court-hero img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* The net and the players are in the upper part of most photos. */
+  object-position: 50% 35%;
 }
 
 .court-card__body {
@@ -1955,6 +1996,15 @@ a {
 
   .court-card__visual {
     height: 4.5rem;
+  }
+
+  .court-card__visual--photo {
+    height: auto;
+    aspect-ratio: 5 / 2;
+  }
+
+  .court-hero {
+    height: 45vw;
   }
 
   /* Brand and both account buttons fit on one row at 360 px. */
