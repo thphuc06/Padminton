@@ -12,6 +12,7 @@ import { LoadError } from '../components/LoadError'
 import { LoadingState } from '../components/LoadingState'
 import { SlotGrid, SlotLegend } from '../components/SlotGrid'
 import { HoursCard, PriceCard } from '../components/VenueCards'
+import { courtPhoto } from '../lib/courtPhotos'
 import { addDays, formatVnd, isIsoDate, longDateLabel, shortDateLabel, timeOf, venueToday } from '../lib/format'
 import { SOFT_LOCK_MINUTES } from '../lib/policy'
 import {
@@ -140,6 +141,7 @@ function CourtDetails({ courtId }: { courtId: number }) {
   const returnParams = new URLSearchParams(params)
   returnParams.set('date', shownDate)
   const here = `${location.pathname}?${returnParams.toString()}`
+  const photo = court ? courtPhoto(court.name) : null
 
   return (
     <section className="page">
@@ -173,6 +175,11 @@ function CourtDetails({ courtId }: { courtId: number }) {
         )
       ) : (
         <>
+          {photo && (
+            <div className={'court-hero' + (court.status === 'suspended' ? ' court-hero--off' : '')} aria-hidden="true">
+              <img src={photo.hero} alt="" width={1500} height={500} decoding="async" />
+            </div>
+          )}
           <header className="court-head">
             <h1 className="page__title page__title--tight">
               {court.name}
